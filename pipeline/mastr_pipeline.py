@@ -1,5 +1,5 @@
 """
-RegioStrom – MaStR-Pipeline (Stufe M1)
+RegioStrom – MaStR-Pipeline (Stufe M1, Turbo-Version)
 Liest den offiziellen MaStR-Gesamtdatenexport (ZIP mit UTF-16-XMLs) speicherschonend ein,
 bereinigt die Daten und erzeugt kompakte Parquet-Dateien pro PLZ, Energieträger und Monat.
 """
@@ -7,7 +7,10 @@ bereinigt die Daten und erzeugt kompakte Parquet-Dateien pro PLZ, Energieträger
 from __future__ import annotations
 
 import argparse
+import csv
 import re
+import tempfile
+import time
 import zipfile
 from pathlib import Path
 from typing import Iterator
@@ -25,6 +28,15 @@ UNIT_SOURCES = {
 }
 
 PLZ_REGEX = re.compile(r"^\d{5}$")
+
+
+def _clear_element(elem: etree._Element) -> None:
+    """Gibt den Arbeitsspeicher für das aktuelle und alle vorherigen XML-Elemente frei."""
+    elem.clear()
+    parent = elem.getparent()
+    if parent is not None:
+        while elem.getprevious() is not None:
+            del parent[0]
 
 
 def _get_text(elem: etree._Element, tag: str) -> str | None:
@@ -72,7 +84,7 @@ def _load_catalog(zf: zipfile.ZipFile) -> dict[str, str]:
                     wert = _get_text(elem, "Wert")
                     if cid and wert:
                         catalog[cid] = wert
-                    elem.clear()
+                    _clear_element(elem)
             break
     return catalog
 
@@ -90,7 +102,7 @@ def _load_storage_capacities(zf: zipfile.ZipFile) -> dict[str, float]:
                     kwh = _parse_float(_get_text(elem, "NutzbareSpeicherkapazitaet"))
                     if nr and kwh > 0:
                         capacities[nr] = kwh
-                    elem.clear()
+                    _clear_element(elem)
     return capacities
 
 
@@ -116,20 +128,20 @@ def _iter_units_from_zip(
             continue
 
         tag_name, base_energy_type = matched_source
-        print(f"Lese {filename} ({base_energy_type})...")
+        print(f"Lese {filename} ({base_energy_type})...", flush=True)
 
         with zf.open(name) as f:
             context = etree.iterparse(f, events=("end",), tag=tag_name)
             for _, elem in context:
                 mastr_nr = _get_text(elem, "EinheitMastrNummer")
                 if not mastr_nr or mastr_nr in seen_ids:
-                    elem.clear()
+                    _clear_element(elem)
                     continue
                 seen_ids.add(mastr_nr)
 
                 plz = _get_text(elem, "Postleitzahl")
                 if not plz or not PLZ_REGEX.match(plz):
-                    elem.clear()
+                    _clear_element(elem)
                     continue
 
                 brutto_kw = _parse_float(_get_text(elem, "Bruttoleistung"))
@@ -138,7 +150,7 @@ def _iter_units_from_zip(
 
                 # Plausibilitätsfilter (keine negativen oder extrem unplausiblen Werte > 5 GW)
                 if capacity_kw <= 0 or capacity_kw > 5_000_000:
-                    elem.clear()
+                    _clear_element(elem)
                     continue
 
                 status_id = _get_text(elem, "EinheitBetriebsstatus")
@@ -161,8 +173,8 @@ def _iter_units_from_zip(
                 geplant = _get_text(elem, "GeplantesInbetriebnahmedatum")
                 stilllegung = _get_text(elem, "DatumEndgueltigeStilllegung")
 
-                start_month = (inbetriebnahme or geplant or "")[:7] or None
-                end_month = (stilllegung or "")[:7] or None
+                start_month = (inbetriebnahme or geplant or "")[:7]
+                end_month = (stilllegung or "")[:7]
 
                 yield (
                     mastr_nr,
@@ -174,137 +186,165 @@ def _iter_units_from_zip(
                     start_month,
                     end_month,
                 )
-                elem.clear()
+                _clear_element(elem)
 
 
-def run_pipeline(zip_path: Path, output_dir: Path, batch_size: int = 50_000) -> dict:
+def run_pipeline(zip_path: Path, output_dir: Path) -> dict:
     """Führt die komplette MaStR-Pipeline aus und schreibt die Parquet-Dateien."""
+    t0 = time.time()
     output_dir.mkdir(parents=True, exist_ok=True)
     summary_path = output_dir / "plz_summary.parquet"
     timeseries_path = output_dir / "plz_timeseries.parquet"
 
-    con = duckdb.connect(database=":memory:")
-    con.execute(
-        """
-        CREATE TABLE units (
-            mastr_nr VARCHAR,
-            plz VARCHAR,
-            energy_type VARCHAR,
-            status VARCHAR,
-            capacity_kw DOUBLE,
-            storage_kwh DOUBLE,
-            start_month VARCHAR,
-            end_month VARCHAR
-        )
-        """
-    )
-
     total_rows = 0
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        print("Lade Katalogwerte...")
-        catalog = _load_catalog(zf)
-        print(f"  -> {len(catalog)} Katalogwerte geladen.")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_csv = Path(tmpdir) / "units.csv"
 
-        print("Lade Speicherkapazitäten...")
-        storage_kwh_map = _load_storage_capacities(zf)
-        print(f"  -> {len(storage_kwh_map)} Speicher-Kapazitäten geladen.")
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            print("Lade Katalogwerte...", flush=True)
+            catalog = _load_catalog(zf)
+            print(f"  -> {len(catalog)} Katalogwerte geladen.", flush=True)
 
-        batch: list[tuple] = []
-        for row in _iter_units_from_zip(zf, catalog, storage_kwh_map):
-            batch.append(row)
-            if len(batch) >= batch_size:
-                con.executemany("INSERT INTO units VALUES (?, ?, ?, ?, ?, ?, ?, ?)", batch)
-                total_rows += len(batch)
-                batch.clear()
-        if batch:
-            con.executemany("INSERT INTO units VALUES (?, ?, ?, ?, ?, ?, ?, ?)", batch)
-            total_rows += len(batch)
+            print("Lade Speicherkapazitäten...", flush=True)
+            storage_kwh_map = _load_storage_capacities(zf)
+            print(f"  -> {len(storage_kwh_map)} Speicher-Kapazitäten geladen.", flush=True)
 
-    print(f"Gesamt eingelesene gültige Einheiten: {total_rows:,}")
+            with tmp_csv.open("w", newline="", encoding="utf-8", buffering=1024 * 1024) as f_out:
+                writer = csv.writer(f_out)
+                writer.writerow(
+                    [
+                        "mastr_nr",
+                        "plz",
+                        "energy_type",
+                        "status",
+                        "capacity_kw",
+                        "storage_kwh",
+                        "start_month",
+                        "end_month",
+                    ]
+                )
+                for row in _iter_units_from_zip(zf, catalog, storage_kwh_map):
+                    writer.writerow(row)
+                    total_rows += 1
 
-    # 1. Aktueller Bestand pro PLZ, Energieträger und Status
-    con.execute(
-        f"""
-        COPY (
+        print(f"\nXML-Einlesen fertig: {total_rows:,} gültige Einheiten in {time.time() - t0:.1f}s.", flush=True)
+        print("Aggregiere mit DuckDB und schreibe Parquet-Dateien...", flush=True)
+
+        con = duckdb.connect(database=":memory:")
+        con.execute(
+            f"""
+            CREATE VIEW units AS
             SELECT
+                mastr_nr,
                 plz,
                 energy_type,
                 status,
-                ROUND(SUM(capacity_kw), 3) AS capacity_kw,
-                ROUND(SUM(storage_kwh), 3) AS storage_kwh,
-                COUNT(*) AS unit_count
-            FROM units
-            GROUP BY plz, energy_type, status
-            ORDER BY plz, energy_type, status
-        ) TO '{summary_path.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
-        """
-    )
-
-    # 2. Monatliche Veränderungen (Zugänge & Stilllegungen) für Zeitraffer ab 2000
-    con.execute(
-        f"""
-        COPY (
-            WITH events AS (
-                SELECT
-                    plz,
-                    CASE WHEN start_month < '2000-01' THEN '1999-12' ELSE start_month END AS month,
-                    energy_type,
-                    capacity_kw AS delta_kw,
-                    storage_kwh AS delta_kwh,
-                    1 AS delta_count
-                FROM units
-                WHERE status IN ('in_betrieb', 'stillgelegt', 'voruebergehend_stillgelegt')
-                  AND start_month IS NOT NULL
-
-                UNION ALL
-
-                SELECT
-                    plz,
-                    end_month AS month,
-                    energy_type,
-                    -capacity_kw AS delta_kw,
-                    -storage_kwh AS delta_kwh,
-                    -1 AS delta_count
-                FROM units
-                WHERE status = 'stillgelegt'
-                  AND end_month IS NOT NULL
-                  AND end_month >= '2000-01'
+                capacity_kw,
+                storage_kwh,
+                NULLIF(start_month, '') AS start_month,
+                NULLIF(end_month, '') AS end_month
+            FROM read_csv(
+                '{tmp_csv.as_posix()}',
+                header=true,
+                columns={{
+                    'mastr_nr': 'VARCHAR',
+                    'plz': 'VARCHAR',
+                    'energy_type': 'VARCHAR',
+                    'status': 'VARCHAR',
+                    'capacity_kw': 'DOUBLE',
+                    'storage_kwh': 'DOUBLE',
+                    'start_month': 'VARCHAR',
+                    'end_month': 'VARCHAR'
+                }}
             )
+            """
+        )
+
+        # 1. Aktueller Bestand pro PLZ, Energieträger und Status
+        con.execute(
+            f"""
+            COPY (
+                SELECT
+                    plz,
+                    energy_type,
+                    status,
+                    ROUND(SUM(capacity_kw), 3) AS capacity_kw,
+                    ROUND(SUM(storage_kwh), 3) AS storage_kwh,
+                    COUNT(*) AS unit_count
+                FROM units
+                GROUP BY plz, energy_type, status
+                ORDER BY plz, energy_type, status
+            ) TO '{summary_path.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
+            """
+        )
+
+        # 2. Monatliche Veränderungen (Zugänge & Stilllegungen) für Zeitraffer ab 2000
+        con.execute(
+            f"""
+            COPY (
+                WITH events AS (
+                    SELECT
+                        plz,
+                        CASE WHEN start_month < '2000-01' THEN '1999-12' ELSE start_month END AS month,
+                        energy_type,
+                        capacity_kw AS delta_kw,
+                        storage_kwh AS delta_kwh,
+                        1 AS delta_count
+                    FROM units
+                    WHERE status IN ('in_betrieb', 'stillgelegt', 'voruebergehend_stillgelegt')
+                      AND start_month IS NOT NULL
+
+                    UNION ALL
+
+                    SELECT
+                        plz,
+                        end_month AS month,
+                        energy_type,
+                        -capacity_kw AS delta_kw,
+                        -storage_kwh AS delta_kwh,
+                        -1 AS delta_count
+                    FROM units
+                    WHERE status = 'stillgelegt'
+                      AND end_month IS NOT NULL
+                      AND end_month >= '2000-01'
+                )
+                SELECT
+                    plz,
+                    month,
+                    energy_type,
+                    ROUND(SUM(delta_kw), 3) AS delta_kw,
+                    ROUND(SUM(delta_kwh), 3) AS delta_kwh,
+                    SUM(delta_count) AS delta_count
+                FROM events
+                GROUP BY plz, month, energy_type
+                ORDER BY plz, month, energy_type
+            ) TO '{timeseries_path.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
+            """
+        )
+
+        # Plausibilitätscheck: Deutschland-Summen (in Betrieb)
+        totals = con.execute(
+            """
             SELECT
-                plz,
-                month,
                 energy_type,
-                ROUND(SUM(delta_kw), 3) AS delta_kw,
-                ROUND(SUM(delta_kwh), 3) AS delta_kwh,
-                SUM(delta_count) AS delta_count
-            FROM events
-            GROUP BY plz, month, energy_type
-            ORDER BY plz, month, energy_type
-        ) TO '{timeseries_path.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
-        """
-    )
+                ROUND(SUM(capacity_kw) / 1000000.0, 3) AS gw,
+                ROUND(SUM(storage_kwh) / 1000000.0, 3) AS gwh,
+                COUNT(*) AS count
+            FROM units
+            WHERE status = 'in_betrieb'
+            GROUP BY energy_type
+            ORDER BY gw DESC
+            """
+        ).fetchall()
 
-    # Plausibilitätscheck: Deutschland-Summen (in Betrieb)
-    totals = con.execute(
-        """
-        SELECT
-            energy_type,
-            ROUND(SUM(capacity_kw) / 1000000.0, 3) AS gw,
-            ROUND(SUM(storage_kwh) / 1000000.0, 3) AS gwh,
-            COUNT(*) AS count
-        FROM units
-        WHERE status = 'in_betrieb'
-        GROUP BY energy_type
-        ORDER BY gw DESC
-        """
-    ).fetchall()
+        print(f"\nFertig in {time.time() - t0:.1f} Sekunden!")
+        print("\n--- Plausibilitätscheck Deutschland (Status: in_betrieb) ---")
+        for etype, gw, gwh, cnt in totals:
+            extra = f" | {gwh:.3f} GWh" if etype == "speicher" else ""
+            print(f"  {etype:12s}: {gw:8.3f} GW{extra} ({cnt:,} Anlagen)")
 
-    print("\n--- Plausibilitätscheck Deutschland (Status: in_betrieb) ---")
-    for etype, gw, gwh, cnt in totals:
-        extra = f" | {gwh:.3f} GWh" if etype == "speicher" else ""
-        print(f"  {etype:12s}: {gw:8.3f} GW{extra} ({cnt:,} Anlagen)")
+        con.close()
 
-    con.close()
     return {
         "total_rows": total_rows,
         "summary_path": summary_path,
