@@ -11,4 +11,4 @@ Ein lokal installierbares Open-Source-Dashboard für die Energiewende in deiner 
 Aktuell in **Phase I (M0: Setup und Datenprüfung)**. Siehe `docs/STATE.md` für den aktuellen Fortschritt.
 
 ## Lizenz
-*Wird in M0 festgelegt (geplant: MIT oder Apache 2.0).*
+MIT-Lizenz (siehe `LICENSE`).
