@@ -21,7 +21,6 @@ def _create_sample_mastr_zip(zip_path: Path) -> None:
 
     solar_xml = """<?xml version="1.0" encoding="utf-16"?>
     <EinheitenSolar>
-        <!-- Normale PV in Betrieb -->
         <EinheitSolar>
             <EinheitMastrNummer>SEE001</EinheitMastrNummer>
             <Postleitzahl>26345</Postleitzahl>
@@ -30,7 +29,6 @@ def _create_sample_mastr_zip(zip_path: Path) -> None:
             <Bruttoleistung>10.5</Bruttoleistung>
             <ArtDerSolaranlage>853</ArtDerSolaranlage>
         </EinheitSolar>
-        <!-- Duplikat von SEE001 (muss ignoriert werden) -->
         <EinheitSolar>
             <EinheitMastrNummer>SEE001</EinheitMastrNummer>
             <Postleitzahl>26345</Postleitzahl>
@@ -39,7 +37,6 @@ def _create_sample_mastr_zip(zip_path: Path) -> None:
             <Bruttoleistung>10.5</Bruttoleistung>
             <ArtDerSolaranlage>853</ArtDerSolaranlage>
         </EinheitSolar>
-        <!-- Balkonkraftwerk -->
         <EinheitSolar>
             <EinheitMastrNummer>SEE002</EinheitMastrNummer>
             <Postleitzahl>26345</Postleitzahl>
@@ -48,7 +45,6 @@ def _create_sample_mastr_zip(zip_path: Path) -> None:
             <Bruttoleistung>0.8</Bruttoleistung>
             <ArtDerSolaranlage>2961</ArtDerSolaranlage>
         </EinheitSolar>
-        <!-- Ungültige PLZ (muss gefiltert werden) -->
         <EinheitSolar>
             <EinheitMastrNummer>SEE003</EinheitMastrNummer>
             <Postleitzahl>ABC</Postleitzahl>
@@ -61,7 +57,6 @@ def _create_sample_mastr_zip(zip_path: Path) -> None:
 
     wind_xml = """<?xml version="1.0" encoding="utf-16"?>
     <EinheitenWind>
-        <!-- Stillgelegte Windanlage -->
         <EinheitWind>
             <EinheitMastrNummer>SEE004</EinheitMastrNummer>
             <Postleitzahl>26345</Postleitzahl>
@@ -80,15 +75,15 @@ def _create_sample_mastr_zip(zip_path: Path) -> None:
             <Inbetriebnahmedatum>2024-01-12</Inbetriebnahmedatum>
             <EinheitBetriebsstatus>35</EinheitBetriebsstatus>
             <Bruttoleistung>5.0</Bruttoleistung>
-            <SpeMaStRNummer>SPE001</SpeMaStRNummer>
         </EinheitStromSpeicher>
     </EinheitenStromSpeicher>"""
 
     speicher_anlage_xml = """<?xml version="1.0" encoding="utf-16"?>
     <AnlagenStromSpeicher>
         <AnlageStromSpeicher>
-            <MaStRNummer>SPE001</MaStRNummer>
+            <MaStRNummer>SSE001</MaStRNummer>
             <NutzbareSpeicherkapazitaet>10.2</NutzbareSpeicherkapazitaet>
+            <VerknuepfteEinheitenMaStRNummern>SEE005</VerknuepfteEinheitenMaStRNummern>
         </AnlageStromSpeicher>
     </AnlagenStromSpeicher>"""
 
@@ -107,7 +102,6 @@ def test_mastr_pipeline_aggregation_and_cleaning(tmp_path: Path) -> None:
 
     result = run_pipeline(zip_path, out_dir)
 
-    # 4 gültige Anlagen (Duplikat SEE001 und ungültige PLZ SEE003 wurden entfernt)
     assert result["total_rows"] == 4
 
     con = duckdb.connect()
@@ -122,7 +116,6 @@ def test_mastr_pipeline_aggregation_and_cleaning(tmp_path: Path) -> None:
     assert summary_map[("26345", "speicher", "in_betrieb")] == (5.0, 10.2, 1)
     assert summary_map[("26345", "wind", "stillgelegt")] == (2000.0, 0.0, 1)
 
-    # Prüfe, dass die Stilllegung der Windanlage als Minus-Wert im Monat 2023-11 auftaucht
     wind_ts = con.execute(
         f"SELECT month, delta_kw, delta_count FROM '{result['timeseries_path'].as_posix()}' "
         f"WHERE energy_type = 'wind' ORDER BY month"

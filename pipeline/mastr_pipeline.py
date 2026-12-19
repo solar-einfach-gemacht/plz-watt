@@ -90,7 +90,7 @@ def _load_catalog(zf: zipfile.ZipFile) -> dict[str, str]:
 
 
 def _load_storage_capacities(zf: zipfile.ZipFile) -> dict[str, float]:
-    """Liest nutzbare Speicherkapazitäten (kWh) aus AnlagenStromSpeicher*.xml."""
+    """Liest nutzbare Speicherkapazitäten (kWh) aus AnlagenStromSpeicher*.xml je Einheit-MaStR-Nr."""
     capacities: dict[str, float] = {}
     for name in zf.namelist():
         filename = Path(name).name
@@ -98,10 +98,14 @@ def _load_storage_capacities(zf: zipfile.ZipFile) -> dict[str, float]:
             with zf.open(name) as f:
                 context = etree.iterparse(f, events=("end",), tag="AnlageStromSpeicher")
                 for _, elem in context:
-                    nr = _get_text(elem, "MaStRNummer")
                     kwh = _parse_float(_get_text(elem, "NutzbareSpeicherkapazitaet"))
-                    if nr and kwh > 0:
-                        capacities[nr] = kwh
+                    linked = _get_text(elem, "VerknuepfteEinheitenMaStRNummern")
+                    if kwh > 0 and linked:
+                        unit_ids = [u.strip() for u in linked.split(",") if u.strip()]
+                        if unit_ids:
+                            share_kwh = kwh / len(unit_ids)
+                            for uid in unit_ids:
+                                capacities[uid] = capacities.get(uid, 0.0) + share_kwh
                     _clear_element(elem)
     return capacities
 
@@ -163,11 +167,7 @@ def _iter_units_from_zip(
                     if "steckerfertig" in art_text or "balkon" in art_text:
                         energy_type = "balkon_pv"
 
-                storage_kwh = 0.0
-                if base_energy_type == "speicher":
-                    spe_nr = _get_text(elem, "SpeMaStRNummer")
-                    if spe_nr:
-                        storage_kwh = storage_kwh_map.get(spe_nr, 0.0)
+                storage_kwh = storage_kwh_map.get(mastr_nr, 0.0) if base_energy_type == "speicher" else 0.0
 
                 inbetriebnahme = _get_text(elem, "Inbetriebnahmedatum")
                 geplant = _get_text(elem, "GeplantesInbetriebnahmedatum")
@@ -207,7 +207,7 @@ def run_pipeline(zip_path: Path, output_dir: Path) -> dict:
 
             print("Lade Speicherkapazitäten...", flush=True)
             storage_kwh_map = _load_storage_capacities(zf)
-            print(f"  -> {len(storage_kwh_map)} Speicher-Kapazitäten geladen.", flush=True)
+            print(f"  -> {len(storage_kwh_map):,} Speicher-Kapazitäten geladen.", flush=True)
 
             with tmp_csv.open("w", newline="", encoding="utf-8", buffering=1024 * 1024) as f_out:
                 writer = csv.writer(f_out)
