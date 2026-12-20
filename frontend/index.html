@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RegioStrom – Regionales Energie-Dashboard</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/vendor/leaflet.css" />
   <style>
     :root {
       --bg: #0f172a;
@@ -128,7 +128,7 @@
     }
     #map { flex: 1; background: #0b1120; }
     #sidebar {
-      width: 440px;
+      width: 450px;
       max-width: 92vw;
       background: var(--panel);
       border-left: 1px solid var(--border);
@@ -176,6 +176,38 @@
       padding: 3px 8px;
       border-radius: 6px;
       white-space: nowrap;
+    }
+    .model-pill {
+      font-size: 0.7rem;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .model-card {
+      background: rgba(245, 158, 11, 0.06);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 12px 13px;
+    }
+    .model-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 0.84rem;
+    }
+    .model-disclaimer {
+      margin-top: 9px;
+      font-size: 0.73rem;
+      color: var(--muted);
+      line-height: 1.45;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 7px;
     }
     .section-title {
       font-size: 0.75rem;
@@ -368,13 +400,13 @@
         <div class="placeholder">
           <h2>Entdecke deine Region</h2>
           <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte, nutze den Zeitraffer unten oder schau in die Top-20-Rangliste.</p>
-          <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal.</p>
+          <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal &amp; offline.</p>
         </div>
       </div>
     </aside>
   </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/vendor/leaflet.js"></script>
   <script>
     const map = L.map("map", { preferCanvas: true, zoomControl: true }).setView([51.25, 10.4], 6);
 
@@ -385,6 +417,7 @@
     let selectedPlz = null;
     let selectedDetail = null;
     let selectedTimeline = null;
+    let selectedModel = null;
     let comparePlzB = null;
     let compareDetailB = null;
     let activeTab = "detail";
@@ -439,6 +472,12 @@
       return Math.round(kwh).toLocaleString("de-DE") + " kWh";
     }
 
+    function fmtMwh(mwh) {
+      if (!mwh) return "0 MWh";
+      if (mwh >= 1000) return (mwh / 1000).toFixed(2).replace(".", ",") + " GWh";
+      return Math.round(mwh).toLocaleString("de-DE") + " MWh";
+    }
+
     function buildTimelineSvg(events) {
       if (!events || !events.length) return '<div class="card-sub">Keine Zeitreihendaten vorhanden.</div>';
       const years = [];
@@ -447,7 +486,6 @@
       const cumSolar = {}, cumWind = {};
       let runSolar = 0, runWind = 0;
 
-      // Vor-2000-Bestand
       events.forEach(ev => {
         const y = parseInt(ev.month.slice(0, 4), 10);
         if (y < 2000) {
@@ -459,7 +497,7 @@
       const byYear = {};
       events.forEach(ev => {
         const y = parseInt(ev.month.slice(0, 4), 10);
-        if (y >= 2000) {
+        if (y >= 2000 && y <= tlMaxYear) {
           if (!byYear[y]) byYear[y] = { solar: 0, wind: 0 };
           if (ev.energy_type === "solar" || ev.energy_type === "balkon_pv") byYear[y].solar += ev.delta_kw;
           if (ev.energy_type === "wind") byYear[y].wind += ev.delta_kw;
@@ -499,6 +537,40 @@
         <div class="card-sub" style="display:flex; gap:14px; margin-top:2px;">
           <span style="color:#f59e0b">━ Solar (+Balkon)</span>
           <span style="color:#38bdf8">━ Windkraft</span>
+        </div>
+      `;
+    }
+
+    function buildModelHtml(m) {
+      if (!m) return "";
+      const gen = m.estimated_generation_mwh || {};
+      const dem = m.estimated_demand_mwh || {};
+      const hh = m.household_equivalents || {};
+      const cov = m.annual_coverage_households_pct;
+      const covBar = cov != null ? Math.min(100, Math.round(cov)) : 0;
+
+      return `
+        <div class="model-card">
+          <div class="section-title" style="margin-bottom:6px;">
+            <span style="color:#fcd34d">Was bedeutet das? (Jahresbilanz)</span>
+            <span class="model-pill">Modellschätzung</span>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-label">
+              <span>Erzeugung: <b>${fmtMwh(gen.total)}/Jahr</b></span>
+              <span style="color:#fcd34d"><b>${cov != null ? Math.round(cov).toLocaleString("de-DE") + " %" : "–"}</b> Haushaltsstrom</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${covBar}%; background:#f59e0b;"></div></div>
+            <div class="card-sub" style="margin-top:4px;">
+              Geschätzter Haushaltsstrombedarf (${(selectedDetail.meta.population || 0).toLocaleString("de-DE")} Einw.): ${fmtMwh(dem.households_only)}/Jahr
+            </div>
+          </div>
+          <ul class="model-list">
+            <li>☀️ Solar entspricht rechnerisch <b>${(hh.solar_households || 0).toLocaleString("de-DE")} Haushalten</b>/Jahr</li>
+            <li>🌬️ Windkraft entspricht rechnerisch <b>${(hh.wind_households || 0).toLocaleString("de-DE")} Haushalten</b>/Jahr</li>
+            <li>🔋 Batteriespeicher könnten <b>${(hh.storage_households_24h || 0).toLocaleString("de-DE")} Haushalte</b> für 24 Std. versorgen</li>
+          </ul>
+          <div class="model-disclaimer">ℹ️ ${m.disclaimer}</div>
         </div>
       `;
     }
@@ -587,6 +659,8 @@
             </div>
           </div>
         </div>
+
+        ${buildModelHtml(selectedModel)}
 
         <div class="card chart-box">
           <div class="section-title">Ausbau-Verlauf (2000 – ${tlMaxYear})</div>
@@ -752,13 +826,15 @@
         map.fitBounds(plzLayerIndex[plz].getBounds(), { maxZoom: 11, padding: [30, 30] });
       }
 
-      const [detRes, tlRes] = await Promise.all([
+      const [detRes, tlRes, modRes] = await Promise.all([
         fetch(`/api/plz/${plz}`),
         fetch(`/api/plz/${plz}/timeline`),
+        fetch(`/api/plz/${plz}/model`),
       ]);
       if (!detRes.ok) return;
       selectedDetail = await detRes.json();
       selectedTimeline = tlRes.ok ? (await tlRes.json()).events : [];
+      selectedModel = modRes.ok ? await modRes.json() : null;
       if (activeTab === "detail") renderDetailTab();
       else if (activeTab === "compare") renderCompareTab();
     }

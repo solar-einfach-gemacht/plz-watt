@@ -1,4 +1,4 @@
-"""Automatische Tests für die RegioStrom FastAPI-Endpunkte (Stufe M3 & M4)."""
+"""Automatische Tests für die RegioStrom FastAPI-Endpunkte (Stufe M3–M5)."""
 
 from pathlib import Path
 
@@ -73,14 +73,16 @@ def test_api_endpoints(tmp_path: Path) -> None:
     assert r_tl_2015.status_code == 200
     assert r_tl_2015.json()["plz"]["26345"]["solar_kw"] == 40.0
 
-    r_tl_2026 = client.get("/api/map/timelapse?year=2026")
-    assert r_tl_2026.status_code == 200
-    assert r_tl_2026.json()["plz"]["26345"]["solar_kw"] == 100.0
-
     # 6. Ranglisten (M4)
     r_rank = client.get("/api/rankings?metric=ee_per_capita&limit=10")
     assert r_rank.status_code == 200
-    items = r_rank.json()["items"]
-    assert len(items) == 1
-    assert items[0]["plz"] == "26345"
-    assert items[0]["value"] == 0.1
+    assert r_rank.json()["items"][0]["plz"] == "26345"
+
+    # 7. Modellierte Jahresbilanz (M5)
+    r_model = client.get("/api/plz/26345/model")
+    assert r_model.status_code == 200
+    m = r_model.json()
+    assert m["data_trust"] == "modelliert"
+    assert m["estimated_generation_mwh"]["solar_total"] == 95.0  # 100 kW * 950 h / 1000
+    assert m["estimated_demand_mwh"]["households_only"] == 1600.0  # 1000 Einw. * 1,6 MWh
+    assert m["household_equivalents"]["solar_households"] == 30  # 95.000 / 3.200

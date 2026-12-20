@@ -1,7 +1,9 @@
 """
-RegioStrom – Backend API (Stufe M4)
-Schlankes FastAPI-Backend auf Basis von DuckDB + Parquet/GeoJSON (komplett offline-fähig).
-Liefert die API-Endpunkte inkl. Zeitraffer & Ranglisten und das Web-Frontend unter http://127.0.0.1:8000 aus.
+RegioStrom – Backend API (Stufe M5)
+Schlankes FastAPI-Backend auf Basis von DuckDB + Parquet/GeoJSON (100 % offline-fähig).
+Trennt strikt zwischen:
+- registerdaten (MaStR-Bestand, Zeitraffer, Ranglisten)
+- modelliert (transparente Jahres-Erzeugungs- und Verbrauchsschätzung)
 """
 
 from __future__ import annotations
@@ -13,18 +15,36 @@ from typing import Any
 import duckdb
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_DIR = BASE_DIR / "data" / "processed"
 FRONTEND_DIR = BASE_DIR / "frontend"
 
+# Transparente Modellannahmen für die Jahresbilanz (Stufe M5, data_trust="modelliert")
+FULL_LOAD_HOURS = {
+    "solar": 950,       # kWh pro kWp und Jahr (DE-Mittelwert)
+    "balkon_pv": 850,   # etwas geringer wegen nicht-optimaler Ausrichtung
+    "wind": 2200,       # Onshore-DE-Mittelwert
+    "biomasse": 5500,   # Grundlastfähige Biogasanlagen
+    "wasser": 4000,     # Laufwasserkraft
+}
+HOUSEHOLD_DEMAND_KWH_PER_CAPITA = 1600.0   # ca. 1,6 MWh/Einw./Jahr (reiner Haushaltsstrom)
+HOUSEHOLD_AVG_KWH_PER_YEAR = 3200.0        # ca. 3.200 kWh/Jahr für einen 2-Personen-Haushalt
+HOUSEHOLD_AVG_KWH_PER_DAY = HOUSEHOLD_AVG_KWH_PER_YEAR / 365.0
+
 
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     app = FastAPI(
         title="RegioStrom API",
-        version="0.2.0",
+        version="0.3.0",
         description="Offenes regionales Energie-Dashboard auf Basis von MaStR & Zensus 2022.",
     )
+
+    # Lokale Frontend-Bibliotheken (z. B. Leaflet) offline ausliefern
+    vendor_dir = FRONTEND_DIR / "vendor"
+    if vendor_dir.exists():
+        app.mount("/vendor", StaticFiles(directory=vendor_dir), name="vendor")
 
     summary_file = data_dir / "plz_summary.parquet"
     timeseries_file = data_dir / "plz_timeseries.parquet"
@@ -104,7 +124,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
 
         return {
             "project": "RegioStrom",
-            "version": "0.2.0",
+            "version": "0.3.0",
             "data_trust": "registerdaten",
             "data_updated": updated,
             "timelapse_min_year": 2000,
@@ -243,6 +263,87 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
                 "wind_kw_per_capita": round(total_wind_kw / pop, 3) if pop > 0 else None,
                 "benchmarks_de": benchmarks,
             },
+        }
+
+    @app.get("/api/plz/{plz}/model")
+    def get_plz_model(plz: str) -> dict[str, Any]:
+        """Transparente Jahres-Energiebilanz & Haushalts-Vergleiche (data_trust='modelliert')."""
+        plz = plz.strip()
+        if not summary_file.exists():
+            raise HTTPException(status_code=503, detail="MaStR-Daten nicht gefunden.")
+
+        meta_rows = (
+            _query(f"SELECT population FROM '{meta_file.as_posix()}' WHERE plz = ?", [plz])
+            if meta_file.exists()
+            else []
+        )
+        pop = int(meta_rows[0][0]) if meta_rows else 0
+
+        unit_rows = _query(
+            f"""
+            SELECT energy_type, capacity_kw, storage_kwh
+            FROM '{summary_file.as_posix()}'
+            WHERE plz = ? AND status = 'in_betrieb'
+            """,
+            [plz],
+        )
+        if not meta_rows and not unit_rows:
+            raise HTTPException(status_code=404, detail=f"PLZ {plz} nicht gefunden.")
+
+        cap_by_type = {r[0]: float(r[1] or 0.0) for r in unit_rows}
+        storage_kwh = sum(float(r[2] or 0.0) for r in unit_rows if r[0] == "speicher")
+
+        gen_mwh: dict[str, float] = {}
+        for etype, flh in FULL_LOAD_HOURS.items():
+            gen_mwh[etype] = round((cap_by_type.get(etype, 0.0) * flh) / 1000.0, 1)
+
+        solar_total_mwh = round(gen_mwh["solar"] + gen_mwh["balkon_pv"], 1)
+        total_gen_mwh = round(sum(gen_mwh.values()), 1)
+
+        # Geschätzter Haushaltsstrombedarf (reine Privathaushalte, ohne Gewerbe/Industrie)
+        demand_households_mwh = round((pop * HOUSEHOLD_DEMAND_KWH_PER_CAPITA) / 1000.0, 1)
+        coverage_pct = (
+            round((total_gen_mwh / demand_households_mwh) * 100.0, 1)
+            if demand_households_mwh > 0
+            else None
+        )
+
+        # Verständliche Haushalts-Vergleiche (Basis: 3.200 kWh/Jahr = 3,2 MWh/Jahr pro Haushalt)
+        hh_solar = int(round((solar_total_mwh * 1000.0) / HOUSEHOLD_AVG_KWH_PER_YEAR))
+        hh_wind = int(round((gen_mwh["wind"] * 1000.0) / HOUSEHOLD_AVG_KWH_PER_YEAR))
+        hh_total = int(round((total_gen_mwh * 1000.0) / HOUSEHOLD_AVG_KWH_PER_YEAR))
+        hh_storage_1day = int(round(storage_kwh / HOUSEHOLD_AVG_KWH_PER_DAY))
+
+        return {
+            "plz": plz,
+            "data_trust": "modelliert",
+            "estimated_generation_mwh": {
+                "solar_total": solar_total_mwh,
+                "wind": gen_mwh["wind"],
+                "biomasse": gen_mwh["biomasse"],
+                "wasser": gen_mwh["wasser"],
+                "total": total_gen_mwh,
+            },
+            "estimated_demand_mwh": {
+                "households_only": demand_households_mwh,
+            },
+            "annual_coverage_households_pct": coverage_pct,
+            "household_equivalents": {
+                "solar_households": hh_solar,
+                "wind_households": hh_wind,
+                "total_households": hh_total,
+                "storage_households_24h": hh_storage_1day,
+            },
+            "assumptions": {
+                "full_load_hours": FULL_LOAD_HOURS,
+                "household_kwh_per_capita": HOUSEHOLD_DEMAND_KWH_PER_CAPITA,
+                "reference_household_kwh_per_year": HOUSEHOLD_AVG_KWH_PER_YEAR,
+            },
+            "disclaimer": (
+                "Modellschätzung auf Basis bundesweiter Volllaststunden und reiner Privathaushalte "
+                "(ohne Gewerbe/Industrie). Eine rechnerische Jahresdeckung von 100 % bedeutet keine "
+                "stündliche Versorgungssicherheit."
+            ),
         }
 
     @app.get("/api/plz/{plz}/timeline")

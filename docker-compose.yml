@@ -1,0 +1,9 @@
+services:
+  regiostrom:
+    build: .
+    container_name: regiostrom
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+    restart: unless-stopped

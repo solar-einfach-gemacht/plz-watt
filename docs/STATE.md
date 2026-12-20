@@ -1,6 +1,6 @@
 # Projektstand (STATE)
 
-**Aktuelle Stufe:** M4 abgeschlossen – bereit für M5
+**Aktuelle Stufe:** M5 abgeschlossen – bereit für M6
 **Letztes Update:** 2026-12-20
 
 ## Fertig
@@ -8,21 +8,20 @@
 - [x] M1: MaStR-Turbo-Pipeline (`pipeline/mastr_pipeline.py`) + Tests + Echtdatenlauf (~9,5 MB Parquet)
 - [x] M2: Geo- & Zensus-Pipeline (`pipeline/geo_pipeline.py`) + Tests + Echtdatenlauf (8.173 PLZ, 82,57 Mio. Einw.)
 - [x] M3: FastAPI-Backend (`backend/app.py`), erste interaktive Deutschlandkarte (`frontend/index.html`) & API-Tests
-- [x] M4: Interaktiver Zeitraffer-Player (2000 bis heute) mit RAM-Cache & Play/Pause-Steuerung
-- [x] M4: Ausbau-Verlauf-Diagramm (SVG) pro PLZ für Solar & Wind
-- [x] M4: Direktvergleich zweier PLZ-Gebiete (Side-by-Side mit Gewinner-Markierung)
-- [x] M4: Energie-Wettbewerb / Top-20-Ranglisten (EE/Einw. ab 100 Einw., Solar, Wind, Speicher)
-- [x] M4: Bugfix für fehlerhafte Zukunftsdaten im MaStR (z. B. Jahr 9999) – Zeitraffer & 12-Monats-Zubau auf aktuelles Jahr/Monat gedeckelt
-- [x] M4: Tests in `tests/test_api.py` erweitert (`3 passed`) & `docs/CONTRACTS.md` aktualisiert
+- [x] M4: Zeitraffer-Player (2000–heute), Ausbau-Diagramm, PLZ-Vergleich, Top-20-Ranglisten & Zukunfts-Datumsfix
+- [x] M5: Transparentes Jahres-Energiebilanz-Modell (`GET /api/plz/{plz}/model`, `data_trust: "modelliert"`) mit Haushalts-Vergleichen & Disclaimer
+- [x] M5: Optisch getrennte Modellschätzung im Frontend integriert
+- [x] M5: 100 % Offline-Betrieb durch lokales Leaflet in `frontend/vendor/`
+- [x] M5: Start- & Deployment-Paket angelegt (`requirements.txt`, `Dockerfile`, `docker-compose.yml`, `start_regiostrom.bat`)
+- [x] M5: Tests in `tests/test_api.py` erweitert (`3 passed`) & `docs/CONTRACTS.md` aktualisiert
 
-## Offen (nächste Stufe: M5 – Verständliche Modellvergleiche, Regionale Energiebilanz & Offline/Docker-Paket)
-- [ ] Erste regionale Jahres-Erzeugungs- und Verbrauchsschätzung (klar als `modelliert` gekennzeichnet, inkl. Unsicherheitshinweis)
-- [ ] Verständliche Haushalts-Vergleiche („entspricht rechnerisch dem Jahresstrombedarf von X Haushalten“)
-- [ ] 100 % Offline-Fähigkeit im Frontend (Leaflet lokal statt CDN)
-- [ ] Einfacher Start für Nutzer (Docker / Startskript für Windows & Raspberry Pi)
+## Offen (nächste Stufe: M6 – „Was wäre, wenn …?“-Szenario-Regler & Release v0.1)
+- [ ] Interaktiver Szenario-Tab (`data_trust: "szenario"`) für die eigene PLZ: Regler für PV-Ausbau, Wind-Ausbau, Batteriespeicher & Mehrverbrauch (E-Autos / Wärmepumpen)
+- [ ] Aussagekräftige `README.md` für GitHub-Besucher & YouTube-Zuschauer (Screenshots, Schnellstart für Windows & Docker/Raspberry Pi, Datenquellen & Lizenz)
+- [ ] Abschlussprüfung aller Tests (`pytest`) und Release-Tag `v0.1.0`
 
 ## Bekannte Probleme / Risiken
-- Leaflet-CSS/JS wird aktuell noch über `unpkg.com` geladen (für echten Offline-Betrieb in M5 lokal ablegen).
+- Keine offenen Blocker. Das Dashboard läuft komplett lokal und ohne Internetverbindung.
 
 ## Nächster Schritt
-Start von **Stufe M5 (Modellierte Energiebilanz, Haushalts-Vergleiche & Offline/Docker-Paket)** – entweder direkt hier im Chat oder mit dem M5-Start-Prompt.
+Start von **Stufe M6 („Was wäre, wenn …?“-Szenario-Simulator & GitHub-Release v0.1.0)** – entweder direkt hier im Chat oder mit dem M6-Start-Prompt.

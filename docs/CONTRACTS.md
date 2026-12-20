@@ -54,19 +54,21 @@ Struktur- und Standortdaten pro Postleitzahl (8.173 PLZ-Gebiete, 82,57 Mio. Einw
 Vereinfachte PLZ-Umrisse (WGS84 / EPSG:4326, `simplify_tolerance=0.001`, Topologie erhalten) für die schnelle Darstellung im Browser.
 - **Properties pro Feature:** `plz` (String), `name` (String)
 
-## 3. Backend -> Frontend API (erweitert in M4)
+## 3. Backend -> Frontend API (erweitert in M5)
 
-- **Server:** FastAPI + DuckDB (`backend/app.py`, v0.2.0), ausgeliefert unter `http://127.0.0.1:8000`
-- **Datenvertrauensstufe:** Alle M3/M4-Endpunkte liefern `"data_trust": "registerdaten"`
+- **Server:** FastAPI + DuckDB (`backend/app.py`, v0.3.0), ausgeliefert unter `http://127.0.0.1:8000`
+- **Offline-Assets:** `/vendor/*` liefert lokale Bibliotheken aus `frontend/vendor/` (Leaflet CSS/JS) aus
 
-| Endpunkt | Methode | Antwort / Zweck |
-|---|---|---|
-| `/` | `GET` | Liefert `frontend/index.html` aus |
-| `/api/meta` | `GET` | Projektversion, Datenstand, Quellen/Lizenzen, `timelapse_min_year` (2000), `timelapse_max_year` (auf aktuelles Jahr gedeckelt), `benchmarks_de` |
-| `/api/search?q=...` | `GET` | Bis zu 12 Treffer nach PLZ oder Ortsname (`plz`, `name`, `population`) |
-| `/api/plz/{plz}` | `GET` | Detaildaten: `meta`, `in_betrieb`, `in_planung`, `recent_12m` (bis aktueller Monat gedeckelt), `fingerprint` |
-| `/api/plz/{plz}/timeline` | `GET` | Monatliche Veränderungs-Events (`month`, `energy_type`, `delta_kw`, `delta_kwh`, `delta_count`) ab `1999-12` |
-| `/api/map/summary` | `GET` | Aktuelle Kennzahlen pro PLZ für die schnelle Kartenfärbung |
-| `/api/map/timelapse?year=YYYY` | `GET` | Kumulierter Ausbaustand pro PLZ bis Ende des gewählten Jahres (`YYYY-12`), im RAM gecacht |
-| `/api/rankings?metric=...&limit=20` | `GET` | Top-PLZ-Rangliste (`ee_per_capita` ab 100 Einw., `solar_kw`, `wind_kw`, `storage_kwh`, `ee_kw`) |
-| `/api/map/boundaries` | `GET` | Liefert `plz_boundaries.geojson` (`application/geo+json`) |
+| Endpunkt | Methode | `data_trust` | Antwort / Zweck |
+|---|---|---|---|
+| `/` | `GET` | – | Liefert `frontend/index.html` aus |
+| `/vendor/{file}` | `GET` | – | Statische lokale Frontend-Bibliotheken (100 % offline) |
+| `/api/meta` | `GET` | `registerdaten` | Projektversion, Datenstand, Quellen/Lizenzen, Zeitraffer-Jahre, `benchmarks_de` |
+| `/api/search?q=...` | `GET` | `registerdaten` | Bis zu 12 Treffer nach PLZ oder Ortsname (`plz`, `name`, `population`) |
+| `/api/plz/{plz}` | `GET` | `registerdaten` | Detaildaten: `meta`, `in_betrieb`, `in_planung`, `recent_12m`, `fingerprint` |
+| `/api/plz/{plz}/model` | `GET` | `modelliert` | Jahres-Energiebilanz (`estimated_generation_mwh`, `estimated_demand_mwh`, `annual_coverage_households_pct`, `household_equivalents`, `assumptions`, `disclaimer`) |
+| `/api/plz/{plz}/timeline` | `GET` | `registerdaten` | Monatliche Veränderungs-Events ab `1999-12` |
+| `/api/map/summary` | `GET` | `registerdaten` | Aktuelle Kennzahlen pro PLZ für die Kartenfärbung |
+| `/api/map/timelapse?year=YYYY` | `GET` | `registerdaten` | Kumulierter Ausbaustand pro PLZ bis `YYYY-12`, im RAM gecacht |
+| `/api/rankings?metric=...&limit=20` | `GET` | `registerdaten` | Top-PLZ-Rangliste (`ee_per_capita` ab 100 Einw., `solar_kw`, `wind_kw`, `storage_kwh`, `ee_kw`) |
+| `/api/map/boundaries` | `GET` | `registerdaten` | Liefert `plz_boundaries.geojson` (`application/geo+json`) |
