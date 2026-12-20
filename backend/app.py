@@ -73,12 +73,27 @@ def _init_caches() -> None:
         ).fetchall()
 
         # Schritt 1: Prüfen, welche Städte unter gleicher 1. Ziffer >= 8 PLZ haben (Großstädte)
+        big_prefixes = (
+            "Berlin", "Hamburg", "M?nchen", "K?ln", "Frankfurt am Main",
+            "Stuttgart", "D?sseldorf", "Leipzig", "Dortmund", "Essen",
+            "Bremen", "Dresden", "Hannover", "N?rnberg", "Duisburg",
+            "Bochum", "Wuppertal", "Bielefeld", "Bonn", "M?nster",
+        )
+
+        def _norm_city(raw_name: str) -> str:
+            s = raw_name.strip()
+            for bp in big_prefixes:
+                if s == bp or s.startswith(bp + " ") or s.startswith(bp + "-"):
+                    return bp
+            return s
+
         by_name_1: dict[tuple[str, str], list[tuple[str, str, int, float]]] = {}
         for plz, name, pop, area in rows:
             if not name or not plz:
                 continue
-            key1 = (name.strip(), str(plz)[:1])
-            by_name_1.setdefault(key1, []).append((str(plz), name.strip(), int(pop or 0), float(area or 0.0)))
+            name_s = _norm_city(name)
+            key1 = (name_s, str(plz)[:1])
+            by_name_1.setdefault(key1, []).append((str(plz), name_s, int(pop or 0), float(area or 0.0)))
 
         big_city_keys = {k for k, v in by_name_1.items() if len(v) >= 8}
 
@@ -88,7 +103,7 @@ def _init_caches() -> None:
             if not name or not plz:
                 continue
             plz_s = str(plz)
-            name_s = name.strip()
+            name_s = _norm_city(name)
             if (name_s, plz_s[:1]) in big_city_keys:
                 gkey = (plz_s[:1], name_s)
             else:
