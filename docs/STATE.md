@@ -1,26 +1,25 @@
 # Projektstand (STATE)
 
-**Aktuelle Stufe:** M1 abgeschlossen – bereit für M2
+**Aktuelle Stufe:** M2 abgeschlossen – bereit für M3
 **Letztes Update:** 2026-12-19
 
 ## Fertig
 - [x] M0: Repo-Setup, Pflichtdateien, Datenquellen & Lizenzen geprüft
-- [x] M1: Exakte MaStR-XML-Feldnamen aus offizieller Dokumentation (Rev. 26.2.1) verifiziert
-- [x] M1: Speicherschonende Turbo-Pipeline (`pipeline/mastr_pipeline.py`) mit `lxml` + CSV-Zwischenstufe + `DuckDB` gebaut
-- [x] M1: Automatischer Test (`tests/test_mastr_pipeline.py`) läuft grün (`pytest`)
-- [x] M1: Echtdaten-Lauf mit komplettem MaStR-Gesamtexport (3,3 GB ZIP) erfolgreich -> 2 kompakte Parquet-Dateien (~9,5 MB gesamt)
-- [x] M1: Plausibilitätscheck Deutschland (`in_betrieb`): Solar 134,16 GW, Balkon-PV 1,74 GW, Wind 72,92 GW, Speicher 30,16 GW / 161,23 GWh, Biomasse 9,00 GW, Wasser 4,54 GW
-- [x] M1: Finales Datenformat in `docs/CONTRACTS.md` festgeschrieben
+- [x] M1: MaStR-Turbo-Pipeline (`pipeline/mastr_pipeline.py`) + Tests (`pytest`) + Echtdatenlauf (~9,5 MB Parquet)
+- [x] M2: Geo- & Zensus-Pipeline (`pipeline/geo_pipeline.py`) mit `geopandas` + `DuckDB` gebaut
+- [x] M2: Automatischer Test (`tests/test_geo_pipeline.py`) läuft grün (`2 passed`)
+- [x] M2: Echtdatenlauf in 8,7 Sekunden: 8.173 PLZ-Gebiete, 82.565.685 Einwohner (Zensus 2022 100m-Gitter), `plz_meta.parquet` (200 KB) & `plz_boundaries.geojson` (9,46 MB)
+- [x] M2: Abgleich mit MaStR: 8.160 von 8.166 PLZ haben eine Geometrie (99,93 %); 6 fehlende Sonder-/Postfach-PLZ dokumentiert
+- [x] M2: Finales M2-Datenformat in `docs/CONTRACTS.md` festgeschrieben
 
-## Offen (nächste Stufe: M2 – Geodaten und Strukturdaten)
-- [ ] PLZ-Polygone (OpenStreetMap-Basis) beschaffen und geometrisch vereinfachen
-- [ ] Einwohnerzahlen pro PLZ über Zensus-2022-Gitterdaten räumlich zuordnen
-- [ ] Landkreis, Bundesland und PLZ-Mittelpunkt (für spätere Wetterabfragen) berechnen
-- [ ] Abgleich: Haben alle PLZ aus `plz_summary.parquet` eine Geometrie? Ausnahmen dokumentieren
+## Offen (nächste Stufe: M3 – Backend API & erste interaktive Karte)
+- [ ] Schlankes Python-Backend (FastAPI + DuckDB) im Ordner `backend/` bauen
+- [ ] API-Endpunkte für PLZ-Suche, Detailansicht, Zeitverlauf und Karten-Übersicht bereitstellen
+- [ ] Erstes interaktives Web-Frontend (Karte + Suche + Kennzahlen pro PLZ) anbinden
+- [ ] API-Tests in `tests/` schreiben und API-Vertrag in `docs/CONTRACTS.md` finalisieren
 
 ## Bekannte Probleme / Risiken
-- Keine offenen Bugs in M1.
-- Hinweis für M2: PLZ-Grenzen decken sich nicht mit Gemeindegrenzen -> räumliche Verschneidung mit Zensus-2022-Gitterdaten nutzen.
+- 6 PLZ aus dem MaStR (`64743`, `76555`, `81248`, `88340`, `98694`, `99331`) haben keine Flächengeometrie (Postfach-/Großempfänger- oder historische PLZ). Das Backend muss diese Fälle sauber abfangen (ohne Absturz).
 
 ## Nächster Schritt
-Start von **Stufe M2 (Geodaten und Strukturdaten)** – entweder direkt hier im Chat oder mit dem neuen M2-Start-Prompt.
+Start von **Stufe M3 (Backend API & erste interaktive Karte)** – entweder direkt hier im Chat oder mit dem M3-Start-Prompt.
