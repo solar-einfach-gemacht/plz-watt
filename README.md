@@ -3,6 +3,8 @@
 **Wie viel Strom produziert eigentlich meine Region?**
 PLZ-Watt ist ein kostenloses, lokal installierbares und **100 % offline-fähiges** Open-Source-Dashboard für alle 8.173 Postleitzahlen in Deutschland. Ohne Cloud-Zwang, ohne API-Keys und perfekt geeignet für Windows, Linux, Docker und Raspberry Pi.
 
+![PLZ-Watt Dashboard – Interaktive Deutschlandkarte](assets/preview.png)
+
 ---
 
 ## ✨ Funktionen (v0.1.0)
@@ -64,10 +66,6 @@ PLZ-Watt trennt strikt und optisch sichtbar zwischen drei Vertrauensstufen:
 
 ## 📚 Datenquellen & Lizenzen
 
-- **Anlagendaten:** Bundesnetzagentur – Marktstammdatenregister (MaStR), Lizenz: `dl-de/by-2-0` (auf PLZ aggregiert)
-- **Einwohnerzahlen:** Statistische Ämter des Bundes und der Länder – Zensus 2022 (100m-Gitter), Lizenz: `dl-de/by-2-0` (auf PLZ aggregiert)
-- **PLZ-Umrisse:** OpenStreetMap-Mitwirkende, Lizenz: `ODbL`
-- **Projekt-Lizenz:** MIT-Lizenz (siehe `LICENSE`)
 - **Anlagendaten:** Bundesnetzagentur – Marktstammdatenregister (MaStR), Datenlizenz Deutschland – Namensnennung – Version 2.0 ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), verändert/auf PLZ aggregiert.
 - **Einwohnerzahlen:** Statistische Ämter des Bundes und der Länder – Zensus 2022 (100m-Gitter), Datenlizenz Deutschland – Namensnennung – Version 2.0 ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), verändert/auf PLZ aggregiert.
 - **PLZ-Umrisse:** © OpenStreetMap-Mitwirkende, Lizenz: [ODbL](https://www.openstreetmap.org/copyright).
