@@ -1,7 +1,7 @@
 services:
-  regiostrom:
+  plz-watt:
     build: .
-    container_name: regiostrom
+    container_name: plz-watt
     ports:
       - "8000:8000"
     volumes:

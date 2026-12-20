@@ -1,5 +1,5 @@
 """
-RegioStrom – MaStR-Pipeline (Stufe M1, Turbo-Version)
+PLZ-Watt – MaStR-Pipeline (Stufe M1, Turbo-Version)
 Liest den offiziellen MaStR-Gesamtdatenexport (ZIP mit UTF-16-XMLs) speicherschonend ein,
 bereinigt die Daten und erzeugt kompakte Parquet-Dateien pro PLZ, Energieträger und Monat.
 """
@@ -354,7 +354,7 @@ def run_pipeline(zip_path: Path, output_dir: Path) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="RegioStrom MaStR-Pipeline")
+    parser = argparse.ArgumentParser(description="PLZ-Watt MaStR-Pipeline")
     parser.add_argument("--zip", required=True, type=Path, help="Pfad zur MaStR-Gesamtdatenexport-ZIP")
     parser.add_argument(
         "--out",

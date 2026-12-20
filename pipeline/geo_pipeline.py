@@ -1,5 +1,5 @@
 """
-RegioStrom – Geo- & Strukturdaten-Pipeline (Stufe M2)
+PLZ-Watt – Geo- & Strukturdaten-Pipeline (Stufe M2)
 Verarbeitet deutsche PLZ-Polygone (OSM) und Zensus-2022-100m-Gitterdaten zu:
 1. data/processed/plz_meta.parquet (Ortsname, Einwohner, Fläche, Mittelpunkt)
 2. data/processed/plz_boundaries.geojson (vereinfachte PLZ-Umrisse für die Karte)
@@ -161,7 +161,7 @@ def run_geo_pipeline(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="RegioStrom Geo- & Strukturdaten-Pipeline")
+    parser = argparse.ArgumentParser(description="PLZ-Watt Geo- & Strukturdaten-Pipeline")
     parser.add_argument("--plz", default=Path("data/raw/plz_raw.geojson"), type=Path)
     parser.add_argument("--zensus", default=Path("data/raw/zensus_bevoelkerung.zip"), type=Path)
     parser.add_argument("--out", default=Path("data/processed"), type=Path)

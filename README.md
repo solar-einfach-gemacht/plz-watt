@@ -1,7 +1,7 @@
-# ⚡ RegioStrom – Das offene regionale Energie-Dashboard
+# ⚡ PLZ-Watt – Das offene regionale Energie-Dashboard
 
 **Wie viel Strom produziert eigentlich meine Region?**
-RegioStrom ist ein kostenloses, lokal installierbares und **100 % offline-fähiges** Open-Source-Dashboard für alle 8.173 Postleitzahlen in Deutschland. Ohne Cloud-Zwang, ohne API-Keys und perfekt geeignet für Windows, Linux, Docker und Raspberry Pi.
+PLZ-Watt ist ein kostenloses, lokal installierbares und **100 % offline-fähiges** Open-Source-Dashboard für alle 8.173 Postleitzahlen in Deutschland. Ohne Cloud-Zwang, ohne API-Keys und perfekt geeignet für Windows, Linux, Docker und Raspberry Pi.
 
 ---
 
@@ -19,30 +19,30 @@ RegioStrom ist ein kostenloses, lokal installierbares und **100 % offline-fähig
 
 ## 💻 Installation & Start (Schritt für Schritt)
 
-Lade dir zuerst unter **Releases** (rechts auf GitHub) das Komplettpaket **`RegioStrom-v0.1.0.zip`** herunter – darin sind Programm **und** alle aufbereiteten Daten (~19 MB) bereits enthalten.
+Lade dir zuerst unter **Releases** (rechts auf GitHub) das Komplettpaket **`PLZ-Watt-v0.1.0.zip`** herunter – darin sind Programm **und** alle aufbereiteten Daten (~19 MB) bereits enthalten.
 
 ### 🪟 Option A: Windows (für Einsteiger)
-1. **ZIP entpacken:** Rechtsklick auf `RegioStrom-v0.1.0.zip` → *Alle extrahieren...* (z. B. auf den Desktop).
+1. **ZIP entpacken:** Rechtsklick auf `PLZ-Watt-v0.1.0.zip` → *Alle extrahieren...* (z. B. auf den Desktop).
 2. **Python prüfen:** Falls noch kein Python installiert ist, lade [Python 3.12+](https://www.python.org/downloads/) herunter und setze bei der Installation ganz unten unbedingt den Haken bei **„Add python.exe to PATH“**.
-3. **Einmalig Pakete installieren:** Öffne den entpackten Ordner `RegioStrom-v0.1.0`, klicke oben in die Adresszeile des Windows-Explorers, tippe `cmd` ein und drücke **Enter**. Tippe im schwarzen Fenster ein:
+3. **Einmalig Pakete installieren:** Öffne den entpackten Ordner `PLZ-Watt-v0.1.0`, klicke oben in die Adresszeile des Windows-Explorers, tippe `cmd` ein und drücke **Enter**. Tippe im schwarzen Fenster ein:
    ```bat
    pip install -r requirements.txt
    ```
-4. **Starten:** Schließe das Fenster und mache einfach einen **Doppelklick auf `start_regiostrom.bat`**. Dein Browser öffnet sich automatisch unter `http://127.0.0.1:8000`.
+4. **Starten:** Schließe das Fenster und mache einfach einen **Doppelklick auf `start_plzwatt.bat`**. Dein Browser öffnet sich automatisch unter `http://127.0.0.1:8000`.
 
 ### 🍓 Option B: Raspberry Pi (ab Pi 3/4/5, 64-Bit OS)
 
-Kopiere `RegioStrom-v0.1.0.zip` auf deinen Raspberry Pi und entpacke sie im Terminal mit `unzip RegioStrom-v0.1.0.zip`.
+Kopiere `PLZ-Watt-v0.1.0.zip` auf deinen Raspberry Pi und entpacke sie im Terminal mit `unzip PLZ-Watt-v0.1.0.zip`.
 
 #### Weg 1: Mit Docker (empfohlen – startet nach Stromausfall automatisch neu)
 ```bash
-cd RegioStrom-v0.1.0
+cd PLZ-Watt-v0.1.0
 docker compose up -d --build
 ```
 
 #### Weg 2: Direkt mit Python (ohne Docker)
 ```bash
-cd RegioStrom-v0.1.0
+cd PLZ-Watt-v0.1.0
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -55,7 +55,7 @@ python3 -m uvicorn backend.app:app --host 0.0.0.0 --port 8000
 
 ## 🛡️ Datenvertrauen (3-Stufen-Prinzip)
 
-RegioStrom trennt strikt und optisch sichtbar zwischen drei Vertrauensstufen:
+PLZ-Watt trennt strikt und optisch sichtbar zwischen drei Vertrauensstufen:
 1. **Registerdaten (Blau):** Offizielle Bestands-, Zeitraffer- und Planungsdaten aus dem Marktstammdatenregister (MaStR) kombiniert mit Einwohnerzahlen aus dem Zensus 2022.
 2. **Modellschätzung (Gelb):** Transparente Jahres-Energiebilanz auf Basis bundesweiter Volllaststunden (keine stündliche Versorgungssicherheit).
 3. **Szenario (Lila):** Interaktive Was-wäre-wenn-Rechnungen für zukünftige Ausbaustufen.

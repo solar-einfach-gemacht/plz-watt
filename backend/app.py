@@ -1,5 +1,5 @@
 """
-RegioStrom – Backend API (Stufe M6 / v0.1.0)
+PLZ-Watt – Backend API (Stufe M6 / v0.1.0)
 Schlankes FastAPI-Backend auf Basis von DuckDB + Parquet/GeoJSON (100 % offline-fähig).
 Trennt strikt zwischen:
 - registerdaten (MaStR-Bestand, Zeitraffer, Ranglisten)
@@ -36,7 +36,7 @@ HOUSEHOLD_AVG_KWH_PER_DAY = HOUSEHOLD_AVG_KWH_PER_YEAR / 365.0
 
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     app = FastAPI(
-        title="RegioStrom API",
+        title="PLZ-Watt API",
         version="0.1.0",
         description="Offenes regionales Energie-Dashboard auf Basis von MaStR & Zensus 2022.",
     )
@@ -130,7 +130,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
                 max_year = min(current_year, int(row[0][:4]))
 
         return {
-            "project": "RegioStrom",
+            "project": "PLZ-Watt",
             "version": "0.1.0",
             "data_trust": "registerdaten",
             "data_updated": updated,

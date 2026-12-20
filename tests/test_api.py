@@ -1,4 +1,4 @@
-"""Automatische Tests für die RegioStrom FastAPI-Endpunkte (Stufe M3–M5)."""
+"""Automatische Tests für die PLZ-Watt FastAPI-Endpunkte (Stufe M3–M5)."""
 
 from pathlib import Path
 

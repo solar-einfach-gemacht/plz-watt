@@ -12,7 +12,7 @@
 - [x] M5: Transparentes Jahres-Energiebilanz-Modell (`GET /api/plz/{plz}/model`, `data_trust: "modelliert"`) mit Haushalts-Vergleichen & Disclaimer
 - [x] M5: Optisch getrennte Modellschätzung im Frontend integriert
 - [x] M5: 100 % Offline-Betrieb durch lokales Leaflet in `frontend/vendor/`
-- [x] M5: Start- & Deployment-Paket angelegt (`requirements.txt`, `Dockerfile`, `docker-compose.yml`, `start_regiostrom.bat`)
+- [x] M5: Start- & Deployment-Paket angelegt (`requirements.txt`, `Dockerfile`, `docker-compose.yml`, `start_plzwatt.bat`)
 - [x] M5: Tests in `tests/test_api.py` erweitert (`3 passed`) & `docs/CONTRACTS.md` aktualisiert
 
 ## Offen (nächste Stufe: M6 – „Was wäre, wenn …?“-Szenario-Regler & Release v0.1)
