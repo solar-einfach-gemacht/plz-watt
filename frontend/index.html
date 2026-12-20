@@ -60,7 +60,7 @@
     }
     .search-box {
       position: relative;
-      width: 310px;
+      width: 320px;
       max-width: 38vw;
     }
     .search-box input {
@@ -82,7 +82,7 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
-      max-height: 280px;
+      max-height: 310px;
       overflow-y: auto;
       display: none;
       box-shadow: 0 10px 25px rgba(0,0,0,0.45);
@@ -93,10 +93,14 @@
       cursor: pointer;
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       font-size: 0.88rem;
       border-bottom: 1px solid rgba(255,255,255,0.05);
     }
     .search-item:hover { background: var(--card); }
+    .search-item.is-city { background: rgba(16, 185, 129, 0.08); }
+    .search-item.is-city:hover { background: rgba(16, 185, 129, 0.18); }
     .layer-controls { display: flex; gap: 6px; flex-wrap: wrap; }
     .layer-btn, .tab-btn, .mini-btn {
       background: var(--bg);
@@ -116,6 +120,20 @@
       border-color: var(--accent);
     }
     .mini-btn:hover { border-color: var(--accent); color: var(--text); }
+    .city-btn {
+      width: 100%;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.83rem;
+      font-weight: 700;
+      text-align: center;
+      transition: background 0.15s;
+    }
+    .city-btn:hover { background: rgba(16, 185, 129, 0.25); }
     main {
       flex: 1;
       display: flex;
@@ -172,7 +190,7 @@
       align-items: flex-start;
       gap: 10px;
     }
-    .plz-title { font-size: 1.28rem; font-weight: 700; }
+    .plz-title { font-size: 1.25rem; font-weight: 700; }
     .plz-sub { color: var(--muted); font-size: 0.84rem; margin-top: 3px; }
     .trust-pill {
       font-size: 0.7rem;
@@ -313,7 +331,6 @@
     }
     .legend-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.7rem; }
 
-    /* Zeitraffer-Player */
     .timelapse-bar {
       position: absolute;
       bottom: 24px;
@@ -355,7 +372,6 @@
       cursor: pointer;
     }
 
-    /* Rangliste & Vergleich */
     .rank-list { display: flex; flex-direction: column; gap: 6px; }
     .rank-row {
       display: flex;
@@ -398,7 +414,7 @@
     </div>
 
     <div class="search-box">
-      <input id="search-input" type="text" placeholder="PLZ oder Ort suchen (z. B. 26345, Bockhorn)..." autocomplete="off" />
+      <input id="search-input" type="text" placeholder="PLZ oder Stadt suchen (z. B. Hattingen, 26345)..." autocomplete="off" />
       <div id="search-results" class="search-results"></div>
     </div>
 
@@ -440,7 +456,7 @@
       <div id="sidebar-body" class="sidebar-body">
         <div class="placeholder">
           <h2>Entdecke deine Region</h2>
-          <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte, nutze den Zeitraffer unten oder spiele im Szenario-Tab mit Ausbaustufen.</p>
+          <p>Klicke auf eine PLZ auf der Karte, suche nach deiner Stadt (inkl. Gesamtstadt-Ansicht) oder nutze den Zeitraffer unten.</p>
           <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal &amp; offline.</p>
         </div>
       </div>
@@ -458,7 +474,7 @@
     let activeMapData = {};
     let geoLayer = null;
     let currentMetric = "ee_per_capita";
-    let selectedPlz = null;
+    let selectedPlzList = [];
     let selectedDetail = null;
     let selectedTimeline = null;
     let selectedModel = null;
@@ -467,12 +483,10 @@
     let activeTab = "detail";
     let plzLayerIndex = {};
 
-    // Szenario-Regler-Zustand (M6)
     let scen = { pv: 1.0, wind: 1.0, storage: 1.0, demandPct: 0 };
 
-    // Zeitraffer-Status
     let tlMaxYear = 2026;
-    let tlCurrentYear = null; // null = Aktuell
+    let tlCurrentYear = null;
     let tlPlaying = false;
     let tlTimer = null;
     const tlFrontendCache = {};
@@ -482,7 +496,7 @@
       solar_kw:      { label: "Installierte Solarleistung (kW)",      scale: [2000, 10000, 25000, 60000], colors: ["#1e293b", "#78350f", "#d97706", "#f59e0b", "#fef08a"] },
       wind_kw:       { label: "Installierte Windleistung (kW)",       scale: [1000, 10000, 40000, 100000], colors: ["#1e293b", "#0c4a6e", "#0284c7", "#38bdf8", "#bae6fd"] },
       storage_kwh:   { label: "Speicherkapazität (kWh)",              scale: [1000, 5000, 15000, 40000], colors: ["#1e293b", "#4c1d95", "#7c3aed", "#a855f7", "#e9d5ff"] },
-      planned_kw:    { label: "Geplante Projekte (kW)",               scale: [500, 5000, 20000, 60000], colors: ["#1e293b", "#881337", "#be123c", "#f43f5e", "#fda4af"] },
+      planned_kw:    { label: "Geplante Projekte (kW)",               scale: [500, 5000, 20000, 60000], colors: ["#1e293b", "#be123c", "#e11d48", "#f43f5e", "#fda4af"] },
     };
 
     function getColor(val, metric) {
@@ -498,7 +512,7 @@
       const plz = feature.properties.plz;
       const stats = activeMapData[plz];
       const val = stats ? stats[currentMetric] : 0;
-      const isSelected = plz === selectedPlz;
+      const isSelected = selectedPlzList.includes(plz);
       return {
         fillColor: getColor(val, currentMetric),
         fillOpacity: 0.85,
@@ -625,7 +639,7 @@
     function renderDetailTab() {
       const body = document.getElementById("sidebar-body");
       if (!selectedDetail) {
-        body.innerHTML = `<div class="placeholder"><h2>Entdecke deine Region</h2><p>Klicke auf eine PLZ auf der Karte oder suche oben nach deinem Ort.</p></div>`;
+        body.innerHTML = `<div class="placeholder"><h2>Entdecke deine Region</h2><p>Klicke auf eine PLZ auf der Karte oder suche oben nach deiner Stadt.</p></div>`;
         return;
       }
       const d = selectedDetail;
@@ -658,14 +672,29 @@
         .map(([k, v]) => `<span class="tag" style="border-color:rgba(244,63,94,0.45)"><b>${k}</b>: ${fmtPower(v.capacity_kw)} (${v.unit_count} Anl.)</span>`)
         .join("");
 
+      const titleHtml = d.is_city
+        ? `🏙️ ${d.name} <span style="font-size:0.9rem;color:var(--accent);">(${d.plz_count} PLZ)</span>`
+        : `${d.plz} · ${d.name || "Unbekannt"}`;
+
+      const cityPlzSub = d.is_city && d.plz_list
+        ? `<div class="card-sub" style="margin-top:4px;">Enthaltene PLZ: ${d.plz_list.slice(0, 8).join(", ")}${d.plz_list.length > 8 ? ` … (+${d.plz_list.length - 8} weitere)` : ""}</div>`
+        : "";
+
+      const cityActionHtml = (!d.is_city && d.city_group)
+        ? `<button class="city-btn" id="btn-merge-city">🏙️ Alle ${d.city_group.plz_count} PLZ von ${d.city_group.name} zusammenfassen</button>`
+        : "";
+
       body.innerHTML = `
         <div class="plz-header">
           <div>
-            <div class="plz-title">${d.plz} · ${d.name || "Unbekannt"}</div>
+            <div class="plz-title">${titleHtml}</div>
             <div class="plz-sub">${(d.meta.population || 0).toLocaleString("de-DE")} Einwohner · ${d.meta.area_km2 || 0} km²</div>
+            ${cityPlzSub}
           </div>
           <span class="trust-pill">Registerdaten (MaStR)</span>
         </div>
+
+        ${cityActionHtml}
 
         <div class="grid-2">
           <div class="card">
@@ -726,12 +755,15 @@
       `;
 
       document.getElementById("btn-start-compare")?.addEventListener("click", () => switchTab("compare"));
+      document.getElementById("btn-merge-city")?.addEventListener("click", () => {
+        selectCity(d.city_group.city_id, true);
+      });
     }
 
     function renderScenarioTab() {
       const body = document.getElementById("sidebar-body");
       if (!selectedDetail || !selectedModel) {
-        body.innerHTML = `<div class="placeholder"><h2>Was wäre, wenn …?</h2><p>Wähle zuerst eine PLZ auf der Deutschlandkarte oder über die Suche aus, um mit Ausbau-Szenarien für deine Region zu spielen.</p></div>`;
+        body.innerHTML = `<div class="placeholder"><h2>Was wäre, wenn …?</h2><p>Wähle zuerst eine PLZ oder Stadt aus, um mit Ausbau-Szenarien für deine Region zu spielen.</p></div>`;
         return;
       }
 
@@ -757,7 +789,7 @@
       body.innerHTML = `
         <div class="plz-header">
           <div>
-            <div class="plz-title">${d.plz} · ${d.name}</div>
+            <div class="plz-title">${d.is_city ? "🏙️ " + d.name : d.plz + " · " + d.name}</div>
             <div class="plz-sub">Interaktiver Ausbau-Simulator („Was wäre, wenn …?“)</div>
           </div>
           <span class="scenario-pill">Szenario</span>
@@ -859,7 +891,7 @@
         return 0;
       };
 
-      let tableHtml = `<div class="placeholder"><p>Wähle links auf der Karte Region A und gib unten eine zweite PLZ für Region B ein.</p></div>`;
+      let tableHtml = `<div class="placeholder"><p>Wähle links auf der Karte Region A (PLZ oder Stadt) und gib unten eine zweite PLZ für Region B ein.</p></div>`;
       if (a && b) {
         const rows = [
           ["Einwohner", getVal(a, "pop").toLocaleString("de-DE"), getVal(b, "pop").toLocaleString("de-DE"), 0, 0],
@@ -874,7 +906,7 @@
               <thead>
                 <tr>
                   <th>Kennzahl</th>
-                  <th>${a.plz}<br><span style="font-weight:400;color:var(--muted)">${a.name}</span></th>
+                  <th>${a.is_city ? "🏙️ " + a.name : a.plz}<br><span style="font-weight:400;color:var(--muted)">${a.is_city ? a.plz_count + " PLZ" : a.name}</span></th>
                   <th>${b.plz}<br><span style="font-weight:400;color:var(--muted)">${b.name}</span></th>
                 </tr>
               </thead>
@@ -900,7 +932,7 @@
               style="flex:1; padding:7px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
             <button id="cmp-go" class="tl-play">Vergleichen</button>
           </div>
-          <div class="card-sub" style="margin-top:6px;">Region A ist deine aktuell gewählte PLZ (${a ? a.plz + ' ' + a.name : 'noch keine gewählt'}).</div>
+          <div class="card-sub" style="margin-top:6px;">Region A ist deine aktuell gewählte Region (${a ? (a.is_city ? a.name + " (Gesamtstadt)" : a.plz + " " + a.name) : "noch keine gewählt"}).</div>
         </div>
         ${tableHtml}
       `;
@@ -983,7 +1015,7 @@
     });
 
     async function selectPlz(plz, zoomTo = false) {
-      selectedPlz = plz;
+      selectedPlzList = [plz];
       if (geoLayer) geoLayer.setStyle(styleFeature);
       if (zoomTo && plzLayerIndex[plz]) {
         map.fitBounds(plzLayerIndex[plz].getBounds(), { maxZoom: 11, padding: [30, 30] });
@@ -1003,7 +1035,37 @@
       else if (activeTab === "scenario") renderScenarioTab();
     }
 
-    // Zeitraffer-Logik
+    async function selectCity(cityId, zoomTo = true) {
+      const enc = encodeURIComponent(cityId);
+      const [detRes, tlRes, modRes] = await Promise.all([
+        fetch(`/api/city/${enc}`),
+        fetch(`/api/city/${enc}/timeline`),
+        fetch(`/api/city/${enc}/model`),
+      ]);
+      if (!detRes.ok) return;
+      selectedDetail = await detRes.json();
+      selectedTimeline = tlRes.ok ? (await tlRes.json()).events : [];
+      selectedModel = modRes.ok ? await modRes.json() : null;
+      selectedPlzList = selectedDetail.plz_list || [];
+
+      if (geoLayer) geoLayer.setStyle(styleFeature);
+
+      if (zoomTo && selectedPlzList.length) {
+        let bounds = null;
+        selectedPlzList.forEach(p => {
+          if (plzLayerIndex[p]) {
+            const b = plzLayerIndex[p].getBounds();
+            bounds = bounds ? bounds.extend(b) : L.latLngBounds(b);
+          }
+        });
+        if (bounds) map.fitBounds(bounds, { maxZoom: 12, padding: [30, 30] });
+      }
+
+      if (activeTab === "detail") renderDetailTab();
+      else if (activeTab === "compare") renderCompareTab();
+      else if (activeTab === "scenario") renderScenarioTab();
+    }
+
     async function setTimelapseYear(year) {
       tlCurrentYear = year;
       document.getElementById("tl-slider").value = year;
@@ -1053,13 +1115,18 @@
       }, 650);
     });
 
-    // Ebenen-Umschalter
     document.querySelectorAll(".layer-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         if (!btn.dataset.metric) return;
         document.querySelectorAll(".layer-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentMetric = btn.dataset.metric;
+
+        // Bei "Geplant" automatisch zurück auf "Aktuell" springen
+        if (currentMetric === "planned_kw" && tlCurrentYear !== null) {
+          resetToLive();
+        }
+
         const cfg = METRIC_CONFIG[currentMetric];
         document.getElementById("legend-title").textContent = cfg.label;
         document.getElementById("legend-bar").style.background = `linear-gradient(90deg, ${cfg.colors.join(", ")})`;
@@ -1067,7 +1134,6 @@
       });
     });
 
-    // Live-Suche
     const searchInput = document.getElementById("search-input");
     const searchResults = document.getElementById("search-results");
     let searchTimer = null;
@@ -1080,20 +1146,34 @@
         const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
         const items = await res.json();
         if (!items.length) { searchResults.style.display = "none"; return; }
-        searchResults.innerHTML = items.map(it => `
-          <div class="search-item" data-plz="${it.plz}">
-            <span><b>${it.plz}</b> ${it.name}</span>
-            <span style="color:var(--muted)">${it.population.toLocaleString("de-DE")} Einw.</span>
-          </div>
-        `).join("");
+        searchResults.innerHTML = items.map(it => {
+          if (it.type === "city") {
+            return `
+              <div class="search-item is-city" data-type="city" data-city-id="${it.city_id}" data-label="${it.name}">
+                <span>🏙️ <b>${it.name}</b> <span style="color:var(--accent);font-size:0.78rem;">(Gesamtstadt · ${it.plz_count} PLZ)</span></span>
+                <span style="color:var(--muted)">${it.population.toLocaleString("de-DE")} Einw.</span>
+              </div>
+            `;
+          }
+          return `
+            <div class="search-item" data-type="plz" data-plz="${it.plz}">
+              <span><b>${it.plz}</b> ${it.name}</span>
+              <span style="color:var(--muted)">${it.population.toLocaleString("de-DE")} Einw.</span>
+            </div>
+          `;
+        }).join("");
         searchResults.style.display = "block";
         searchResults.querySelectorAll(".search-item").forEach(el => {
           el.addEventListener("click", () => {
-            const plz = el.dataset.plz;
             searchResults.style.display = "none";
-            searchInput.value = plz;
             switchTab("detail");
-            selectPlz(plz, true);
+            if (el.dataset.type === "city") {
+              searchInput.value = el.dataset.label;
+              selectCity(el.dataset.cityId, true);
+            } else {
+              searchInput.value = el.dataset.plz;
+              selectPlz(el.dataset.plz, true);
+            }
           });
         });
       }, 180);
@@ -1103,7 +1183,6 @@
       if (!e.target.closest(".search-box")) searchResults.style.display = "none";
     });
 
-    // Initiales Laden
     async function init() {
       const [metaRes, summaryRes, geoRes] = await Promise.all([
         fetch("/api/meta"),
