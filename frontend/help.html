@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RegioStrom – Hilfe &amp; Erklärungen</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --solar: #f59e0b;
+      --wind: #38bdf8;
+      --storage: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand { font-weight: 700; font-size: 1.15rem; }
+    .back-btn {
+      background: var(--accent);
+      color: #06281e;
+      text-decoration: none;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    h1 { font-size: 1.8rem; margin-bottom: 6px; }
+    h2 { font-size: 1.2rem; margin-bottom: 10px; color: var(--accent); }
+    p, li { color: #e2e8f0; font-size: 0.95rem; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .mini-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+    .mini-card b { display: block; margin-bottom: 4px; color: var(--text); }
+    .pill {
+      display: inline-block;
+      font-size: 0.78rem;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .pill-reg { background: rgba(56,189,248,0.18); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4); }
+    .pill-mod { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
+    .pill-sce { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.45); }
+    ul { padding-left: 20px; display: flex; flex-direction: column; gap: 7px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">⚡ RegioStrom · Hilfe &amp; Erklärungen</div>
+    <a class="back-btn" href="/">← Zurück zur Karte</a>
+  </header>
+
+  <main class="container">
+    <div>
+      <h1>Willkommen bei RegioStrom</h1>
+      <p style="color:var(--muted);">Diese Seite erklärt alle Knöpfe, Zahlen und Begriffe so einfach wie möglich – ganz ohne Vorwissen.</p>
+    </div>
+
+    <section class="card">
+      <h2>1. Die 5 Karten-Ansichten (oben rechts)</h2>
+      <p>Mit den Knöpfen oben rechts färbst du alle 8.173 Postleitzahlen in Deutschland nach unterschiedlichen Werten ein:</p>
+      <div class="grid-2">
+        <div class="mini-card">
+          <b>EE / Einw. (Erneuerbare pro Einwohner)</b>
+          Zeigt, wie viel kW Ökostrom-Leistung pro Einwohner installiert ist. So lassen sich kleine Dörfer fair mit Großstädten vergleichen.
+        </div>
+        <div class="mini-card">
+          <b>Solar</b>
+          Alle Photovoltaik-Anlagen (Hausdächer, Freiflächen und Balkonkraftwerke) zusammen.
+        </div>
+        <div class="mini-card">
+          <b>Wind</b>
+          Alle in Betrieb befindlichen Windkraftanlagen in dieser Postleitzahl.
+        </div>
+        <div class="mini-card">
+          <b>Speicher</b>
+          Nutzbare Batterie-Speicherkapazität in kWh / MWh (Heimspeicher + Großspeicher).
+        </div>
+        <div class="mini-card">
+          <b>Geplant</b>
+          Anlagen, die im Register bereits als „in Planung“ gemeldet sind (z. B. neue Windparks oder Großspeicher).
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Die 4 Reiter in der Seitenleiste (rechts)</h2>
+      <ul>
+        <li><b>📍 Region:</b> Die energetische Visitenkarte deiner ausgewählten PLZ – inkl. Vergleich zum Deutschland-Durchschnitt, Ausbau-Kurve seit 2000, Zubau der letzten 12 Monate und geplanter Projekte.</li>
+        <li><b>⚖️ Vergleich:</b> Stellt zwei beliebige Postleitzahlen direkt nebeneinander und markiert den jeweiligen Spitzenreiter grün.</li>
+        <li><b>🏆 Rangliste:</b> Zeigt die Top 20 in Deutschland (bei Pro-Kopf-Werten erst ab 100 Einwohnern, damit unbewohnte Windparks das Bild nicht verzerren). Ein Klick springt direkt auf die Karte.</li>
+        <li><b>🎛️ Szenario:</b> Hier kannst du selbst ausprobieren („Was wäre, wenn …?“), wie sich mehr PV, Wind, Speicher oder E-Autos/Wärmepumpen auf deine Region auswirken.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>3. Der Zeitraffer (unten auf der Karte)</h2>
+      <p>Mit <b>▶ Zeitraffer</b> oder dem Schieberegler reist du vom Jahr <b>2000 bis heute</b> durch die deutsche Energiewende. Der Knopf <b>Aktuell</b> bringt dich jederzeit zurück zum heutigen Gesamtbestand.</p>
+    </section>
+
+    <section class="card">
+      <h2>4. Datenvertrauen – Was bedeuten die 3 farbigen Etiketten?</h2>
+      <p style="margin-bottom:10px;">RegioStrom trennt streng zwischen echten Registerdaten, Schätzungen und Gedankenspielen:</p>
+      <ul>
+        <li><span class="pill pill-reg">Registerdaten</span> Offiziell gemeldete Anlagen aus dem <b>Marktstammdatenregister (MaStR)</b> und Einwohnerzahlen aus dem <b>Zensus 2022</b>. Hinweis: Im Register können vereinzelt ältere oder nicht aktualisierte Einträge enthalten sein.</li>
+        <li><span class="pill pill-mod">Modellschätzung</span> Rechnerische Jahres-Strommenge auf Basis bundesweiter Durchschnittswerte (z. B. 950 Volllaststunden für Solar, 2.200 für Wind). Wichtig: Eine rechnerische Jahresdeckung von 100 % bedeutet <b>nicht</b>, dass zu jeder Stunde im Winter genug Strom vor Ort ist.</li>
+        <li><span class="pill pill-sce">Szenario</span> Deine eigenen Was-wäre-wenn-Einstellungen im Simulator – keine echten Messwerte.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>5. Kurz-Lexikon: kW, MW, kWh und MWh einfach erklärt</h2>
+      <ul>
+        <li><b>Leistung (kW / MW):</b> Wie „stark“ eine Anlage im besten Moment ist (wie PS beim Auto). <b>1 MW = 1.000 kW</b>. Eine typische Haus-PV-Anlage hat ca. 10 kW, ein modernes Windrad ca. 5 MW (5.000 kW).</li>
+        <li><b>Energiemenge / Kapazität (kWh / MWh / GWh):</b> Wie viel Strom über die Zeit erzeugt, verbraucht oder gespeichert wird (wie die Tankgröße beim Auto). <b>1 MWh = 1.000 kWh</b>, <b>1 GWh = 1.000 MWh</b>.</li>
+        <li><b>Haushalts-Vergleich:</b> Ein durchschnittlicher 2-Personen-Haushalt in Deutschland verbraucht etwa <b>3.200 kWh Strom pro Jahr</b> (knapp 9 kWh pro Tag).</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>6. Datenquellen, Datenschutz &amp; Offline-Betrieb</h2>
+      <ul>
+        <li><b>100 % lokal &amp; offline:</b> Alle Daten liegen direkt auf deinem Rechner / Raspberry Pi. Es werden keine Daten an fremde Server gesendet.</li>
+        <li><b>Datenschutz:</b> Es werden niemals einzelne Häuser oder private Adressen angezeigt – alle Zahlen sind auf ganze Postleitzahlen zusammengefasst.</li>
+        <li><b>Quellen:</b> Bundesnetzagentur (MaStR, Lizenz <code>dl-de/by-2-0</code>), Destatis Zensus 2022 (<code>dl-de/by-2-0</code>) und OpenStreetMap (<code>ODbL</code>).</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

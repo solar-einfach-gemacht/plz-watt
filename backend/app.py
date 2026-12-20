@@ -1,5 +1,5 @@
 """
-RegioStrom – Backend API (Stufe M5)
+RegioStrom – Backend API (Stufe M6 / v0.1.0)
 Schlankes FastAPI-Backend auf Basis von DuckDB + Parquet/GeoJSON (100 % offline-fähig).
 Trennt strikt zwischen:
 - registerdaten (MaStR-Bestand, Zeitraffer, Ranglisten)
@@ -37,7 +37,7 @@ HOUSEHOLD_AVG_KWH_PER_DAY = HOUSEHOLD_AVG_KWH_PER_YEAR / 365.0
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     app = FastAPI(
         title="RegioStrom API",
-        version="0.3.0",
+        version="0.1.0",
         description="Offenes regionales Energie-Dashboard auf Basis von MaStR & Zensus 2022.",
     )
 
@@ -105,6 +105,13 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
             raise HTTPException(status_code=404, detail="Frontend noch nicht angelegt (frontend/index.html).")
         return FileResponse(index_path)
 
+    @app.get("/help")
+    def serve_help() -> FileResponse:
+        help_path = FRONTEND_DIR / "help.html"
+        if not help_path.exists():
+            raise HTTPException(status_code=404, detail="Hilfe-Seite nicht gefunden (frontend/help.html).")
+        return FileResponse(help_path)
+
     @app.get("/api/meta")
     def get_meta() -> dict[str, Any]:
         updated = None
@@ -124,7 +131,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
 
         return {
             "project": "RegioStrom",
-            "version": "0.3.0",
+            "version": "0.1.0",
             "data_trust": "registerdaten",
             "data_updated": updated,
             "timelapse_min_year": 2000,
@@ -300,7 +307,6 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
         solar_total_mwh = round(gen_mwh["solar"] + gen_mwh["balkon_pv"], 1)
         total_gen_mwh = round(sum(gen_mwh.values()), 1)
 
-        # Geschätzter Haushaltsstrombedarf (reine Privathaushalte, ohne Gewerbe/Industrie)
         demand_households_mwh = round((pop * HOUSEHOLD_DEMAND_KWH_PER_CAPITA) / 1000.0, 1)
         coverage_pct = (
             round((total_gen_mwh / demand_households_mwh) * 100.0, 1)
@@ -308,7 +314,6 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
             else None
         )
 
-        # Verständliche Haushalts-Vergleiche (Basis: 3.200 kWh/Jahr = 3,2 MWh/Jahr pro Haushalt)
         hh_solar = int(round((solar_total_mwh * 1000.0) / HOUSEHOLD_AVG_KWH_PER_YEAR))
         hh_wind = int(round((gen_mwh["wind"] * 1000.0) / HOUSEHOLD_AVG_KWH_PER_YEAR))
         hh_total = int(round((total_gen_mwh * 1000.0) / HOUSEHOLD_AVG_KWH_PER_YEAR))

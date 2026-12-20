@@ -102,12 +102,13 @@
       background: var(--bg);
       color: var(--muted);
       border: 1px solid var(--border);
-      padding: 6px 10px;
+      padding: 6px 8px;
       border-radius: 6px;
       cursor: pointer;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
       transition: all 0.15s;
+      white-space: nowrap;
     }
     .layer-btn.active, .tab-btn.active {
       background: var(--accent);
@@ -128,7 +129,7 @@
     }
     #map { flex: 1; background: #0b1120; }
     #sidebar {
-      width: 450px;
+      width: 460px;
       max-width: 92vw;
       background: var(--panel);
       border-left: 1px solid var(--border);
@@ -138,9 +139,9 @@
     }
     .sidebar-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 6px;
-      padding: 12px 16px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      padding: 11px 14px;
       border-bottom: 1px solid var(--border);
       background: rgba(15, 23, 42, 0.35);
     }
@@ -187,9 +188,25 @@
       white-space: nowrap;
       font-weight: 600;
     }
+    .scenario-pill {
+      font-size: 0.7rem;
+      background: rgba(168, 85, 247, 0.18);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      font-weight: 600;
+    }
     .model-card {
       background: rgba(245, 158, 11, 0.06);
       border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 12px 13px;
+    }
+    .scenario-card {
+      background: rgba(168, 85, 247, 0.07);
+      border: 1px solid rgba(168, 85, 247, 0.4);
       border-radius: 10px;
       padding: 12px 13px;
     }
@@ -233,7 +250,7 @@
     .bar-wrap { margin-top: 6px; }
     .bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
     .bar-bg { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.2s; }
     .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .tag {
       font-size: 0.78rem;
@@ -241,6 +258,23 @@
       border: 1px solid var(--border);
       padding: 5px 8px;
       border-radius: 7px;
+    }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      margin-top: 8px;
+    }
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      margin-bottom: 4px;
+    }
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--storage);
+      cursor: pointer;
     }
     .loading-overlay {
       position: absolute;
@@ -369,6 +403,7 @@
       <button class="layer-btn" data-metric="wind_kw">Wind</button>
       <button class="layer-btn" data-metric="storage_kwh">Speicher</button>
       <button class="layer-btn" data-metric="planned_kw">Geplant</button>
+      <a class="layer-btn" href="/help" style="text-decoration:none; color:#7dd3fc; border-color:rgba(56,189,248,0.45);">❓ Hilfe</a>
     </div>
   </header>
 
@@ -395,11 +430,12 @@
         <button class="tab-btn active" data-tab="detail">📍 Region</button>
         <button class="tab-btn" data-tab="compare">⚖️ Vergleich</button>
         <button class="tab-btn" data-tab="ranking">🏆 Rangliste</button>
+        <button class="tab-btn" data-tab="scenario">🎛️ Szenario</button>
       </div>
       <div id="sidebar-body" class="sidebar-body">
         <div class="placeholder">
           <h2>Entdecke deine Region</h2>
-          <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte, nutze den Zeitraffer unten oder schau in die Top-20-Rangliste.</p>
+          <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte, nutze den Zeitraffer unten oder spiele im Szenario-Tab mit Ausbaustufen.</p>
           <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal &amp; offline.</p>
         </div>
       </div>
@@ -422,6 +458,9 @@
     let compareDetailB = null;
     let activeTab = "detail";
     let plzLayerIndex = {};
+
+    // Szenario-Regler-Zustand (M6)
+    let scen = { pv: 1.0, wind: 1.0, storage: 1.0, demandPct: 0 };
 
     // Zeitraffer-Status
     let tlMaxYear = 2026;
@@ -681,6 +720,122 @@
       document.getElementById("btn-start-compare")?.addEventListener("click", () => switchTab("compare"));
     }
 
+    function renderScenarioTab() {
+      const body = document.getElementById("sidebar-body");
+      if (!selectedDetail || !selectedModel) {
+        body.innerHTML = `<div class="placeholder"><h2>Was wäre, wenn …?</h2><p>Wähle zuerst eine PLZ auf der Deutschlandkarte oder über die Suche aus, um mit Ausbau-Szenarien für deine Region zu spielen.</p></div>`;
+        return;
+      }
+
+      const d = selectedDetail;
+      const m = selectedModel;
+      const gen = m.estimated_generation_mwh || {};
+      const dem = m.estimated_demand_mwh || {};
+      const baseStorageKwh = d.in_betrieb?.speicher?.storage_kwh || 0;
+
+      // Live-Szenario-Berechnung (data_trust = "szenario")
+      const scenSolarMwh = (gen.solar_total || 0) * scen.pv;
+      const scenWindMwh = (gen.wind || 0) * scen.wind;
+      const scenOtherMwh = (gen.biomasse || 0) + (gen.wasser || 0);
+      const scenTotalGenMwh = scenSolarMwh + scenWindMwh + scenOtherMwh;
+      const scenDemandMwh = (dem.households_only || 0) * (1 + scen.demandPct / 100);
+      const scenCovPct = scenDemandMwh > 0 ? (scenTotalGenMwh / scenDemandMwh) * 100 : null;
+      const baseCovPct = m.annual_coverage_households_pct || 0;
+      const diffPct = scenCovPct != null ? scenCovPct - baseCovPct : 0;
+
+      const scenStorageKwh = baseStorageKwh * scen.storage;
+      const scenHhTotal = Math.round((scenTotalGenMwh * 1000) / 3200);
+      const scenHhStorage24h = Math.round(scenStorageKwh / (3200 / 365));
+
+      body.innerHTML = `
+        <div class="plz-header">
+          <div>
+            <div class="plz-title">${d.plz} · ${d.name}</div>
+            <div class="plz-sub">Interaktiver Ausbau-Simulator („Was wäre, wenn …?“)</div>
+          </div>
+          <span class="scenario-pill">Szenario</span>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>Schnell-Szenarien</span>
+            <button class="mini-btn" id="scen-reset">↺ Ist-Stand</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="mini-btn scen-preset" data-pv="2" data-wind="1" data-stor="2" data-dem="0">☀️ PV &amp; Speicher 2x</button>
+            <button class="mini-btn scen-preset" data-pv="1.5" data-wind="2" data-stor="3" data-dem="20">🌬️ Wind-Turbo</button>
+            <button class="mini-btn scen-preset" data-pv="3" data-wind="2" data-stor="4" data-dem="50">🚗 Vollelektrifizierung</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Stellschrauben</div>
+          <div class="slider-group">
+            <div class="slider-row">
+              <label><span>☀️ Solar-Ausbau</span><b style="color:var(--solar)">${scen.pv.toFixed(1).replace(".", ",")}x</b></label>
+              <input id="sl-pv" type="range" min="1" max="4" step="0.5" value="${scen.pv}" />
+            </div>
+            <div class="slider-row">
+              <label><span>🌬️ Windkraft-Ausbau</span><b style="color:var(--wind)">${scen.wind.toFixed(1).replace(".", ",")}x</b></label>
+              <input id="sl-wind" type="range" min="1" max="4" step="0.5" value="${scen.wind}" />
+            </div>
+            <div class="slider-row">
+              <label><span>🔋 Batteriespeicher</span><b style="color:var(--storage)">${scen.storage.toFixed(1).replace(".", ",")}x</b></label>
+              <input id="sl-stor" type="range" min="1" max="5" step="0.5" value="${scen.storage}" />
+            </div>
+            <div class="slider-row">
+              <label><span>🚗 Mehrverbrauch (E-Auto / Wärmepumpe)</span><b style="color:var(--planned)">+${scen.demandPct} %</b></label>
+              <input id="sl-dem" type="range" min="0" max="80" step="10" value="${scen.demandPct}" />
+            </div>
+          </div>
+        </div>
+
+        <div class="scenario-card">
+          <div class="section-title" style="margin-bottom:6px;">
+            <span style="color:#d8b4fe">Ergebnis im Szenario</span>
+            <span class="scenario-pill">Szenario (kein Ist-Wert)</span>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-label">
+              <span>Erzeugung: <b>${fmtMwh(scenTotalGenMwh)}/Jahr</b></span>
+              <span style="color:#d8b4fe"><b>${scenCovPct != null ? Math.round(scenCovPct).toLocaleString("de-DE") + " %" : "–"}</b> (${diffPct >= 0 ? "+" : ""}${Math.round(diffPct)} %-Pkt.)</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${scenCovPct != null ? Math.min(100, Math.round(scenCovPct)) : 0}%; background:#a855f7;"></div></div>
+            <div class="card-sub" style="margin-top:4px;">
+              Szenario-Bedarf: ${fmtMwh(scenDemandMwh)}/Jahr (Ist: ${fmtMwh(dem.households_only)}/Jahr)
+            </div>
+          </div>
+          <ul class="model-list">
+            <li>⚡ Gesamterzeugung entspricht rechnerisch <b>${scenHhTotal.toLocaleString("de-DE")} Haushalten</b>/Jahr</li>
+            <li>🔋 Speicher (${fmtEnergy(scenStorageKwh)}) puffern <b>${scenHhStorage24h.toLocaleString("de-DE")} Haushalte</b> für 24 Std.</li>
+          </ul>
+          <div class="model-disclaimer">
+            🎛️ <b>Szenario-Hinweis:</b> Dies ist eine vereinfachte Was-wäre-wenn-Rechnung auf Basis der Jahresbilanz. Sie ersetzt keine stündliche Netz- oder Versorgungssicherheits-Simulation.
+          </div>
+        </div>
+      `;
+
+      document.getElementById("sl-pv")?.addEventListener("input", e => { scen.pv = parseFloat(e.target.value); renderScenarioTab(); });
+      document.getElementById("sl-wind")?.addEventListener("input", e => { scen.wind = parseFloat(e.target.value); renderScenarioTab(); });
+      document.getElementById("sl-stor")?.addEventListener("input", e => { scen.storage = parseFloat(e.target.value); renderScenarioTab(); });
+      document.getElementById("sl-dem")?.addEventListener("input", e => { scen.demandPct = parseInt(e.target.value, 10); renderScenarioTab(); });
+      document.getElementById("scen-reset")?.addEventListener("click", () => {
+        scen = { pv: 1.0, wind: 1.0, storage: 1.0, demandPct: 0 };
+        renderScenarioTab();
+      });
+      body.querySelectorAll(".scen-preset").forEach(btn => {
+        btn.addEventListener("click", () => {
+          scen = {
+            pv: parseFloat(btn.dataset.pv),
+            wind: parseFloat(btn.dataset.wind),
+            storage: parseFloat(btn.dataset.stor),
+            demandPct: parseInt(btn.dataset.dem, 10),
+          };
+          renderScenarioTab();
+        });
+      });
+    }
+
     function renderCompareTab() {
       const body = document.getElementById("sidebar-body");
       const a = selectedDetail;
@@ -813,6 +968,7 @@
       if (tab === "detail") renderDetailTab();
       else if (tab === "compare") renderCompareTab();
       else if (tab === "ranking") renderRankingTab();
+      else if (tab === "scenario") renderScenarioTab();
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -837,6 +993,7 @@
       selectedModel = modRes.ok ? await modRes.json() : null;
       if (activeTab === "detail") renderDetailTab();
       else if (activeTab === "compare") renderCompareTab();
+      else if (activeTab === "scenario") renderScenarioTab();
     }
 
     // Zeitraffer-Logik
@@ -892,6 +1049,7 @@
     // Ebenen-Umschalter
     document.querySelectorAll(".layer-btn").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (!btn.dataset.metric) return;
         document.querySelectorAll(".layer-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         currentMetric = btn.dataset.metric;
