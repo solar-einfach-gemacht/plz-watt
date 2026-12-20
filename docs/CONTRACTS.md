@@ -54,11 +54,17 @@ Struktur- und Standortdaten pro Postleitzahl (8.173 PLZ-Gebiete, 82,57 Mio. Einw
 Vereinfachte PLZ-Umrisse (WGS84 / EPSG:4326, `simplify_tolerance=0.001`, Topologie erhalten) für die schnelle Darstellung im Browser.
 - **Properties pro Feature:** `plz` (String), `name` (String)
 
-## 3. Backend -> Frontend API (ab M3)
-*Status: Entwurf, wird in M3 finalisiert.*
+## 3. Backend -> Frontend API (finalisiert in M3)
 
-- `GET /api/plz/{plz}` – Aktueller Bestand + Metadaten (mit Feld `data_trust: "registerdaten"`)
-- `GET /api/plz/{plz}/timeline` – Monatlicher Verlauf ab 2000
-- `GET /api/search?q=...` – Suche nach PLZ oder Ortsname
-- `GET /api/map/summary` – Kompakte Kennzahlen pro PLZ für die Deutschlandkarte
-- `GET /api/meta` – Datenstand und Quellenangaben
+- **Server:** FastAPI + DuckDB (`backend/app.py`), ausgeliefert unter `http://127.0.0.1:8000`
+- **Datenvertrauensstufe:** Alle M3-Endpunkte liefern `"data_trust": "registerdaten"`
+
+| Endpunkt | Methode | Antwort / Zweck |
+|---|---|---|
+| `/` | `GET` | Liefert `frontend/index.html` aus |
+| `/api/meta` | `GET` | Projektversion, Datenstand (`data_updated`), Quellen/Lizenzen und `benchmarks_de` (DE-Durchschnitt kW/Einwohner & kW/km²) |
+| `/api/search?q=...` | `GET` | Bis zu 12 Treffer nach PLZ oder Ortsname (`plz`, `name`, `population`) |
+| `/api/plz/{plz}` | `GET` | Detaildaten: `meta`, `in_betrieb`, `in_planung`, `recent_12m` (Zubau letzte 12 Monate), `fingerprint` (kW/Einw., kW/km², DE-Vergleich) |
+| `/api/plz/{plz}/timeline` | `GET` | Monatliche Veränderungs-Events (`month`, `energy_type`, `delta_kw`, `delta_kwh`, `delta_count`) ab `1999-12` |
+| `/api/map/summary` | `GET` | Map-Dictionary `{plz: {ee_kw, solar_kw, wind_kw, storage_kwh, planned_kw, ee_per_capita}}` für schnelle Kartenfärbung |
+| `/api/map/boundaries` | `GET` | Liefert `plz_boundaries.geojson` (`application/geo+json`) |

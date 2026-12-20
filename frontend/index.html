@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RegioStrom – Regionales Energie-Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --solar: #f59e0b;
+      --wind: #38bdf8;
+      --storage: #a855f7;
+      --planned: #f43f5e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      height: 58px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 16px;
+      z-index: 1000;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.3px;
+    }
+    .brand span.badge {
+      font-size: 0.72rem;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .search-box {
+      position: relative;
+      width: 340px;
+      max-width: 45vw;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-results {
+      position: absolute;
+      top: 42px;
+      left: 0;
+      right: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+      display: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      z-index: 2000;
+    }
+    .search-item {
+      padding: 9px 14px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .search-item:hover { background: var(--card); }
+    .layer-controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .layer-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .layer-btn.active {
+      background: var(--accent);
+      color: #06281e;
+      border-color: var(--accent);
+    }
+    main {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+    #map {
+      flex: 1;
+      background: #0b1120;
+    }
+    #sidebar {
+      width: 410px;
+      max-width: 92vw;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .placeholder {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.6;
+      padding: 20px;
+    }
+    .placeholder h2 { color: var(--text); margin-bottom: 8px; font-size: 1.2rem; }
+    .plz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .plz-title { font-size: 1.35rem; font-weight: 700; }
+    .plz-sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+    .trust-pill {
+      font-size: 0.72rem;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .section-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+    .card-label { font-size: 0.78rem; color: var(--muted); }
+    .card-val { font-size: 1.15rem; font-weight: 700; margin-top: 3px; }
+    .card-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .bar-wrap { margin-top: 8px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
+    .bar-bg { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      font-size: 0.8rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 7px;
+    }
+    .loading-overlay {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 99px;
+      font-size: 0.86rem;
+      z-index: 1000;
+    }
+    .legend {
+      position: absolute;
+      bottom: 20px;
+      left: 16px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      z-index: 900;
+    }
+    .legend-bar {
+      width: 160px;
+      height: 10px;
+      border-radius: 4px;
+      margin: 6px 0 3px;
+      background: linear-gradient(90deg, #1e293b, #065f46, #10b981, #fbbf24);
+    }
+    .legend-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.72rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      ⚡ RegioStrom
+      <span class="badge" id="meta-badge">Lade Datenstand...</span>
+    </div>
+
+    <div class="search-box">
+      <input id="search-input" type="text" placeholder="PLZ oder Ort suchen (z. B. 26345, Bockhorn)..." autocomplete="off" />
+      <div id="search-results" class="search-results"></div>
+    </div>
+
+    <div class="layer-controls">
+      <button class="layer-btn active" data-metric="ee_per_capita">EE / Einwohner</button>
+      <button class="layer-btn" data-metric="solar_kw">Solar</button>
+      <button class="layer-btn" data-metric="wind_kw">Wind</button>
+      <button class="layer-btn" data-metric="storage_kwh">Speicher</button>
+      <button class="layer-btn" data-metric="planned_kw">Geplant</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="map"></div>
+    <div id="loading" class="loading-overlay">⏳ Lade 8.173 PLZ-Gebiete...</div>
+    <div class="legend">
+      <div id="legend-title">Erneuerbare pro Einwohner</div>
+      <div class="legend-bar" id="legend-bar"></div>
+      <div class="legend-labels"><span>wenig</span><span>mittel</span><span>hoch</span></div>
+    </div>
+
+    <aside id="sidebar">
+      <div class="placeholder">
+        <h2>Entdecke deine Region</h2>
+        <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte oder gib oben deine Postleitzahl ein.</p>
+        <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map", { preferCanvas: true, zoomControl: true }).setView([51.25, 10.4], 6);
+
+    let mapSummary = {};
+    let geoLayer = null;
+    let currentMetric = "ee_per_capita";
+    let selectedPlz = null;
+    let plzLayerIndex = {};
+
+    const METRIC_CONFIG = {
+      ee_per_capita: { label: "Erneuerbare pro Einwohner (kW/Einw.)", scale: [0.5, 2, 5, 15], colors: ["#1e293b", "#065f46", "#10b981", "#facc15", "#f97316"] },
+      solar_kw:      { label: "Installierte Solarleistung (kW)",      scale: [2000, 10000, 25000, 60000], colors: ["#1e293b", "#78350f", "#d97706", "#f59e0b", "#fef08a"] },
+      wind_kw:       { label: "Installierte Windleistung (kW)",       scale: [1000, 10000, 40000, 100000], colors: ["#1e293b", "#0c4a6e", "#0284c7", "#38bdf8", "#bae6fd"] },
+      storage_kwh:   { label: "Speicherkapazität (kWh)",              scale: [1000, 5000, 15000, 40000], colors: ["#1e293b", "#4c1d95", "#7c3aed", "#a855f7", "#e9d5ff"] },
+      planned_kw:    { label: "Geplante Projekte (kW)",               scale: [500, 5000, 20000, 60000], colors: ["#1e293b", "#881337", "#be123c", "#f43f5e", "#fda4af"] },
+    };
+
+    function getColor(val, metric) {
+      const cfg = METRIC_CONFIG[metric];
+      if (!val || val <= 0) return cfg.colors[0];
+      for (let i = 0; i < cfg.scale.length; i++) {
+        if (val < cfg.scale[i]) return cfg.colors[i + 1];
+      }
+      return cfg.colors[cfg.colors.length - 1];
+    }
+
+    function styleFeature(feature) {
+      const plz = feature.properties.plz;
+      const stats = mapSummary[plz];
+      const val = stats ? stats[currentMetric] : 0;
+      const isSelected = plz === selectedPlz;
+      return {
+        fillColor: getColor(val, currentMetric),
+        fillOpacity: 0.85,
+        color: isSelected ? "#ffffff" : "#0f172a",
+        weight: isSelected ? 2.5 : 0.4,
+      };
+    }
+
+    function fmtPower(kw) {
+      if (!kw) return "0 kW";
+      if (kw >= 1000) return (kw / 1000).toFixed(2).replace(".", ",") + " MW";
+      return Math.round(kw).toLocaleString("de-DE") + " kW";
+    }
+
+    function fmtEnergy(kwh) {
+      if (!kwh) return "0 kWh";
+      if (kwh >= 1000) return (kwh / 1000).toFixed(2).replace(".", ",") + " MWh";
+      return Math.round(kwh).toLocaleString("de-DE") + " kWh";
+    }
+
+    async function selectPlz(plz, zoomTo = false) {
+      selectedPlz = plz;
+      if (geoLayer) geoLayer.setStyle(styleFeature);
+      if (zoomTo && plzLayerIndex[plz]) {
+        map.fitBounds(plzLayerIndex[plz].getBounds(), { maxZoom: 11, padding: [30, 30] });
+      }
+
+      const sidebar = document.getElementById("sidebar");
+      sidebar.innerHTML = `<div class="placeholder">Lade Daten für PLZ ${plz}...</div>`;
+
+      const res = await fetch(`/api/plz/${plz}`);
+      if (!res.ok) {
+        sidebar.innerHTML = `<div class="placeholder">Keine Daten für PLZ ${plz} gefunden.</div>`;
+        return;
+      }
+      const d = await res.json();
+      const ib = d.in_betrieb || {};
+      const fp = d.fingerprint || {};
+      const de = fp.benchmarks_de || {};
+
+      const solarKw = (ib.solar?.capacity_kw || 0) + (ib.balkon_pv?.capacity_kw || 0);
+      const solarCnt = (ib.solar?.unit_count || 0) + (ib.balkon_pv?.unit_count || 0);
+      const windKw = ib.wind?.capacity_kw || 0;
+      const windCnt = ib.wind?.unit_count || 0;
+      const storKw = ib.speicher?.capacity_kw || 0;
+      const storKwh = ib.speicher?.storage_kwh || 0;
+      const storCnt = ib.speicher?.unit_count || 0;
+      const bioWaterKw = (ib.biomasse?.capacity_kw || 0) + (ib.wasser?.capacity_kw || 0);
+
+      const capRatio = (fp.kw_per_capita && de.kw_per_capita)
+        ? Math.min(100, Math.round((fp.kw_per_capita / (de.kw_per_capita * 2)) * 100))
+        : 0;
+      const factorDe = (fp.kw_per_capita && de.kw_per_capita)
+        ? (fp.kw_per_capita / de.kw_per_capita).toFixed(1).replace(".", ",") + "x DE-Schnitt"
+        : "–";
+
+      // Letzte 12 Monate
+      const r12 = d.recent_12m || {};
+      const r12Items = Object.entries(r12)
+        .filter(([, v]) => v.delta_kw !== 0 || v.delta_count !== 0)
+        .map(([k, v]) => `<span class="tag"><b>${k}</b>: ${v.delta_kw >= 0 ? "+" : ""}${fmtPower(v.delta_kw)} (${v.delta_count >= 0 ? "+" : ""}${v.delta_count})</span>`)
+        .join("");
+
+      // Geplante Projekte
+      const plan = d.in_planung || {};
+      const planItems = Object.entries(plan)
+        .map(([k, v]) => `<span class="tag" style="border-color:rgba(244,63,94,0.45)"><b>${k}</b>: ${fmtPower(v.capacity_kw)} (${v.unit_count} Anl.)</span>`)
+        .join("");
+
+      sidebar.innerHTML = `
+        <div class="plz-header">
+          <div>
+            <div class="plz-title">${d.plz} · ${d.name || "Unbekannt"}</div>
+            <div class="plz-sub">${(d.meta.population || 0).toLocaleString("de-DE")} Einwohner · ${d.meta.area_km2 || 0} km²</div>
+          </div>
+          <span class="trust-pill">Registerdaten (MaStR)</span>
+        </div>
+
+        <div>
+          <div class="section-title">Installierte Leistung (in Betrieb)</div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-label" style="color:var(--solar)">☀ Solar (+ Balkon-PV)</div>
+              <div class="card-val">${fmtPower(solarKw)}</div>
+              <div class="card-sub">${solarCnt.toLocaleString("de-DE")} Anlagen (${(ib.balkon_pv?.unit_count || 0).toLocaleString("de-DE")} Balkon)</div>
+            </div>
+            <div class="card">
+              <div class="card-label" style="color:var(--wind)">🌬 Windkraft</div>
+              <div class="card-val">${fmtPower(windKw)}</div>
+              <div class="card-sub">${windCnt.toLocaleString("de-DE")} Anlagen</div>
+            </div>
+            <div class="card">
+              <div class="card-label" style="color:var(--storage)">🔋 Batteriespeicher</div>
+              <div class="card-val">${fmtEnergy(storKwh)}</div>
+              <div class="card-sub">${fmtPower(storKw)} · ${storCnt.toLocaleString("de-DE")} Speicher</div>
+            </div>
+            <div class="card">
+              <div class="card-label" style="color:var(--accent)">🌿 Biomasse &amp; Wasser</div>
+              <div class="card-val">${fmtPower(bioWaterKw)}</div>
+              <div class="card-sub">${((ib.biomasse?.unit_count || 0) + (ib.wasser?.unit_count || 0)).toLocaleString("de-DE")} Anlagen</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title" style="margin-bottom:6px;">Regionaler Energie-Fingerabdruck</div>
+          <div class="bar-wrap">
+            <div class="bar-label">
+              <span>EE pro Einwohner: <b>${fp.kw_per_capita != null ? fp.kw_per_capita.toFixed(2).replace(".", ",") + " kW" : "–"}</b></span>
+              <span style="color:var(--accent)">${factorDe}</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${capRatio}%"></div></div>
+            <div class="card-sub" style="margin-top:6px;">
+              DE-Durchschnitt: ${(de.kw_per_capita || 0).toFixed(2).replace(".", ",")} kW/Einw. · Flächendichte: ${fp.kw_per_km2 != null ? Math.round(fp.kw_per_km2).toLocaleString("de-DE") + " kW/km²" : "–"}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">Zubau der letzten 12 Monate</div>
+          <div class="tag-row">${r12Items || '<span class="card-sub">Keine Veränderungen gemeldet.</span>'}</div>
+        </div>
+
+        <div>
+          <div class="section-title">Geplante Projekte (Status: in Planung)</div>
+          <div class="tag-row">${planItems || '<span class="card-sub">Aktuell keine geplanten Anlagen im MaStR.</span>'}</div>
+        </div>
+      `;
+    }
+
+    // Ebenen-Umschalter
+    document.querySelectorAll(".layer-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".layer-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentMetric = btn.dataset.metric;
+        const cfg = METRIC_CONFIG[currentMetric];
+        document.getElementById("legend-title").textContent = cfg.label;
+        document.getElementById("legend-bar").style.background = `linear-gradient(90deg, ${cfg.colors.join(", ")})`;
+        if (geoLayer) geoLayer.setStyle(styleFeature);
+      });
+    });
+
+    // Live-Suche
+    const searchInput = document.getElementById("search-input");
+    const searchResults = document.getElementById("search-results");
+    let searchTimer = null;
+
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const q = searchInput.value.trim();
+      if (!q) { searchResults.style.display = "none"; return; }
+      searchTimer = setTimeout(async () => {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        if (!items.length) { searchResults.style.display = "none"; return; }
+        searchResults.innerHTML = items.map(it => `
+          <div class="search-item" data-plz="${it.plz}">
+            <span><b>${it.plz}</b> ${it.name}</span>
+            <span style="color:var(--muted)">${it.population.toLocaleString("de-DE")} Einw.</span>
+          </div>
+        `).join("");
+        searchResults.style.display = "block";
+        searchResults.querySelectorAll(".search-item").forEach(el => {
+          el.addEventListener("click", () => {
+            const plz = el.dataset.plz;
+            searchResults.style.display = "none";
+            searchInput.value = `${plz}`;
+            selectPlz(plz, true);
+          });
+        });
+      }, 180);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box")) searchResults.style.display = "none";
+    });
+
+    // Initiales Laden
+    async function init() {
+      const [metaRes, summaryRes, geoRes] = await Promise.all([
+        fetch("/api/meta"),
+        fetch("/api/map/summary"),
+        fetch("/api/map/boundaries"),
+      ]);
+      const meta = await metaRes.json();
+      document.getElementById("meta-badge").textContent = `MaStR-Stand: ${meta.data_updated || "lokal"}`;
+
+      mapSummary = await summaryRes.json();
+      const geojson = await geoRes.json();
+
+      geoLayer = L.geoJSON(geojson, {
+        style: styleFeature,
+        onEachFeature: (feature, layer) => {
+          const plz = feature.properties.plz;
+          const name = feature.properties.name || "";
+          plzLayerIndex[plz] = layer;
+          layer.bindTooltip(`<b>${plz}</b> ${name}`, { sticky: true });
+          layer.on("click", () => selectPlz(plz, false));
+        },
+      }).addTo(map);
+
+      document.getElementById("loading").style.display = "none";
+    }
+
+    init();
+  </script>
+</body>
+</html>
