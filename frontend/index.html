@@ -128,6 +128,11 @@
       display: flex;
     }
     #map { flex: 1; background: #0b1120; }
+    .leaflet-control-attribution {
+      background: rgba(15, 23, 42, 0.85) !important;
+      color: #cbd5e1 !important;
+      font-size: 11px !important;
+    }
     #sidebar {
       width: 460px;
       max-width: 92vw;
@@ -311,7 +316,7 @@
     /* Zeitraffer-Player */
     .timelapse-bar {
       position: absolute;
-      bottom: 16px;
+      bottom: 24px;
       left: 16px;
       right: 16px;
       max-width: 640px;
@@ -445,6 +450,9 @@
   <script src="/vendor/leaflet.js"></script>
   <script>
     const map = L.map("map", { preferCanvas: true, zoomControl: true }).setView([51.25, 10.4], 6);
+    map.attributionControl.addAttribution(
+      'Daten: <a href="/help" style="color:#7dd3fc;">MaStR (BNetzA) &amp; Zensus 2022 (Destatis)</a> (dl-de/by-2-0, aggregiert) | Grenzen: © OpenStreetMap (ODbL)'
+    );
 
     let liveMapSummary = {};
     let activeMapData = {};
@@ -733,7 +741,6 @@
       const dem = m.estimated_demand_mwh || {};
       const baseStorageKwh = d.in_betrieb?.speicher?.storage_kwh || 0;
 
-      // Live-Szenario-Berechnung (data_trust = "szenario")
       const scenSolarMwh = (gen.solar_total || 0) * scen.pv;
       const scenWindMwh = (gen.wind || 0) * scen.wind;
       const scenOtherMwh = (gen.biomasse || 0) + (gen.wasser || 0);
