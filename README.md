@@ -68,3 +68,7 @@ RegioStrom trennt strikt und optisch sichtbar zwischen drei Vertrauensstufen:
 - **Einwohnerzahlen:** Statistische Ämter des Bundes und der Länder – Zensus 2022 (100m-Gitter), Lizenz: `dl-de/by-2-0` (auf PLZ aggregiert)
 - **PLZ-Umrisse:** OpenStreetMap-Mitwirkende, Lizenz: `ODbL`
 - **Projekt-Lizenz:** MIT-Lizenz (siehe `LICENSE`)
+- **Anlagendaten:** Bundesnetzagentur – Marktstammdatenregister (MaStR), Datenlizenz Deutschland – Namensnennung – Version 2.0 ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), verändert/auf PLZ aggregiert.
+- **Einwohnerzahlen:** Statistische Ämter des Bundes und der Länder – Zensus 2022 (100m-Gitter), Datenlizenz Deutschland – Namensnennung – Version 2.0 ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), verändert/auf PLZ aggregiert.
+- **PLZ-Umrisse:** © OpenStreetMap-Mitwirkende, Lizenz: [ODbL](https://www.openstreetmap.org/copyright).
+- **Projekt-Lizenz:** MIT-Lizenz (siehe `LICENSE`).
