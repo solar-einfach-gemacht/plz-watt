@@ -1,4 +1,4 @@
-"""Automatische Tests für die RegioStrom FastAPI-Endpunkte (Stufe M3)."""
+"""Automatische Tests für die RegioStrom FastAPI-Endpunkte (Stufe M3 & M4)."""
 
 from pathlib import Path
 
@@ -24,7 +24,9 @@ def _create_mini_data(data_dir: Path) -> None:
     con.execute(
         f"""
         COPY (
-            SELECT '26345' AS plz, '2026-10' AS month, 'solar' AS energy_type, 25.0 AS delta_kw, 0.0 AS delta_kwh, 2::BIGINT AS delta_count
+            SELECT '26345' AS plz, '2010-05' AS month, 'solar' AS energy_type, 40.0 AS delta_kw, 0.0 AS delta_kwh, 4::BIGINT AS delta_count
+            UNION ALL
+            SELECT '26345', '2026-10', 'solar', 60.0, 0.0, 6::BIGINT
         ) TO '{(data_dir / "plz_timeseries.parquet").as_posix()}' (FORMAT PARQUET)
         """
     )
@@ -65,3 +67,20 @@ def test_api_endpoints(tmp_path: Path) -> None:
     r_map = client.get("/api/map/summary")
     assert r_map.status_code == 200
     assert r_map.json()["26345"]["solar_kw"] == 100.0
+
+    # 5. Zeitraffer (M4)
+    r_tl_2015 = client.get("/api/map/timelapse?year=2015")
+    assert r_tl_2015.status_code == 200
+    assert r_tl_2015.json()["plz"]["26345"]["solar_kw"] == 40.0
+
+    r_tl_2026 = client.get("/api/map/timelapse?year=2026")
+    assert r_tl_2026.status_code == 200
+    assert r_tl_2026.json()["plz"]["26345"]["solar_kw"] == 100.0
+
+    # 6. Ranglisten (M4)
+    r_rank = client.get("/api/rankings?metric=ee_per_capita&limit=10")
+    assert r_rank.status_code == 200
+    items = r_rank.json()["items"]
+    assert len(items) == 1
+    assert items[0]["plz"] == "26345"
+    assert items[0]["value"] == 0.1

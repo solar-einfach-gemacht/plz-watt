@@ -1,27 +1,28 @@
 # Projektstand (STATE)
 
-**Aktuelle Stufe:** M3 abgeschlossen – bereit für M4
+**Aktuelle Stufe:** M4 abgeschlossen – bereit für M5
 **Letztes Update:** 2026-12-20
 
 ## Fertig
 - [x] M0: Repo-Setup, Pflichtdateien, Datenquellen & Lizenzen geprüft
-- [x] M1: MaStR-Turbo-Pipeline (`pipeline/mastr_pipeline.py`) + Tests (`pytest`) + Echtdatenlauf (~9,5 MB Parquet)
-- [x] M2: Geo- & Zensus-Pipeline (`pipeline/geo_pipeline.py`) + Tests + Echtdatenlauf (8.173 PLZ, 82,57 Mio. Einw., 99,93 % MaStR-Abdeckung)
-- [x] M3: FastAPI-Backend (`backend/app.py`) mit DuckDB-Direktabfragen auf Parquet/GeoJSON gebaut
-- [x] M3: API-Endpunkte für Meta, Suche, PLZ-Detail (inkl. Energie-Fingerabdruck, 12-Monats-Zubau, geplante Projekte), Zeitreihe und Karten-Übersicht implementiert
-- [x] M3: Interaktives Web-Frontend (`frontend/index.html`) mit Leaflet-Deutschlandkarte, Live-Suche, 5 Kartenebenen und Detail-Seitenleiste erfolgreich im Browser getestet
-- [x] M3: Automatische API-Tests (`tests/test_api.py`) laufen grün (`3 passed`)
-- [x] M3: Finaler API-Vertrag in `docs/CONTRACTS.md` festgeschrieben
+- [x] M1: MaStR-Turbo-Pipeline (`pipeline/mastr_pipeline.py`) + Tests + Echtdatenlauf (~9,5 MB Parquet)
+- [x] M2: Geo- & Zensus-Pipeline (`pipeline/geo_pipeline.py`) + Tests + Echtdatenlauf (8.173 PLZ, 82,57 Mio. Einw.)
+- [x] M3: FastAPI-Backend (`backend/app.py`), erste interaktive Deutschlandkarte (`frontend/index.html`) & API-Tests
+- [x] M4: Interaktiver Zeitraffer-Player (2000 bis heute) mit RAM-Cache & Play/Pause-Steuerung
+- [x] M4: Ausbau-Verlauf-Diagramm (SVG) pro PLZ für Solar & Wind
+- [x] M4: Direktvergleich zweier PLZ-Gebiete (Side-by-Side mit Gewinner-Markierung)
+- [x] M4: Energie-Wettbewerb / Top-20-Ranglisten (EE/Einw. ab 100 Einw., Solar, Wind, Speicher)
+- [x] M4: Bugfix für fehlerhafte Zukunftsdaten im MaStR (z. B. Jahr 9999) – Zeitraffer & 12-Monats-Zubau auf aktuelles Jahr/Monat gedeckelt
+- [x] M4: Tests in `tests/test_api.py` erweitert (`3 passed`) & `docs/CONTRACTS.md` aktualisiert
 
-## Offen (nächste Stufe: M4 – Zeitraffer 2000–heute, PLZ-Vergleich & Ranglisten)
-- [ ] Interaktiver Zeitraffer-Slider (2000 bis heute) mit synchroner Kartenfärbung und Ausbau-Diagramm
-- [ ] Direktvergleich zweier PLZ-Gebiete (Side-by-Side Energie-Fingerabdruck)
-- [ ] PLZ-Ranglisten / Energie-Wettbewerb (Top-PLZ nach EE/Einwohner, Solar, Wind, Speicher)
-- [ ] Optional: Verständliche Modellvergleiche („entspricht rechnerisch X Haushalten“, klar als `modelliert` gekennzeichnet)
+## Offen (nächste Stufe: M5 – Verständliche Modellvergleiche, Regionale Energiebilanz & Offline/Docker-Paket)
+- [ ] Erste regionale Jahres-Erzeugungs- und Verbrauchsschätzung (klar als `modelliert` gekennzeichnet, inkl. Unsicherheitshinweis)
+- [ ] Verständliche Haushalts-Vergleiche („entspricht rechnerisch dem Jahresstrombedarf von X Haushalten“)
+- [ ] 100 % Offline-Fähigkeit im Frontend (Leaflet lokal statt CDN)
+- [ ] Einfacher Start für Nutzer (Docker / Startskript für Windows & Raspberry Pi)
 
 ## Bekannte Probleme / Risiken
-- Hinweis: Im globalen Python gab es eine Versionswarnung wegen `platformio` (`starlette`). Bei Bedarf später eigene `.venv` für RegioStrom anlegen.
-- Das Frontend lädt aktuell Leaflet (CSS/JS) noch von einem CDN (`unpkg.com`). Für 100 % Offline-Betrieb später lokal in `frontend/vendor/` ablegen.
+- Leaflet-CSS/JS wird aktuell noch über `unpkg.com` geladen (für echten Offline-Betrieb in M5 lokal ablegen).
 
 ## Nächster Schritt
-Start von **Stufe M4 (Zeitraffer, PLZ-Vergleich & Ranglisten)** – entweder direkt hier im Chat oder mit dem M4-Start-Prompt.
+Start von **Stufe M5 (Modellierte Energiebilanz, Haushalts-Vergleiche & Offline/Docker-Paket)** – entweder direkt hier im Chat oder mit dem M5-Start-Prompt.

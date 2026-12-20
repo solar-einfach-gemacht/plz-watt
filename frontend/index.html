@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RegioStrom – Regionales Energie-Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
@@ -36,8 +37,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 18px;
-      gap: 16px;
+      padding: 0 16px;
+      gap: 14px;
       z-index: 1000;
     }
     .brand {
@@ -46,7 +47,7 @@
       gap: 10px;
       font-weight: 700;
       font-size: 1.15rem;
-      letter-spacing: 0.3px;
+      white-space: nowrap;
     }
     .brand span.badge {
       font-size: 0.72rem;
@@ -59,23 +60,23 @@
     }
     .search-box {
       position: relative;
-      width: 340px;
-      max-width: 45vw;
+      width: 310px;
+      max-width: 38vw;
     }
     .search-box input {
       width: 100%;
-      padding: 8px 14px;
+      padding: 8px 13px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       outline: none;
     }
     .search-box input:focus { border-color: var(--accent); }
     .search-results {
       position: absolute;
-      top: 42px;
+      top: 40px;
       left: 0;
       right: 0;
       background: var(--panel);
@@ -84,7 +85,7 @@
       max-height: 280px;
       overflow-y: auto;
       display: none;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
       z-index: 2000;
     }
     .search-item {
@@ -92,47 +93,60 @@
       cursor: pointer;
       display: flex;
       justify-content: space-between;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       border-bottom: 1px solid rgba(255,255,255,0.05);
     }
     .search-item:hover { background: var(--card); }
-    .layer-controls {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .layer-btn {
+    .layer-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    .layer-btn, .tab-btn, .mini-btn {
       background: var(--bg);
       color: var(--muted);
       border: 1px solid var(--border);
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 6px;
       cursor: pointer;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       transition: all 0.15s;
     }
-    .layer-btn.active {
+    .layer-btn.active, .tab-btn.active {
       background: var(--accent);
       color: #06281e;
       border-color: var(--accent);
     }
+    .mini-btn:hover { border-color: var(--accent); color: var(--text); }
     main {
       flex: 1;
       display: flex;
       position: relative;
       overflow: hidden;
     }
-    #map {
+    #map-wrap {
       flex: 1;
-      background: #0b1120;
+      position: relative;
+      display: flex;
     }
+    #map { flex: 1; background: #0b1120; }
     #sidebar {
-      width: 410px;
+      width: 440px;
       max-width: 92vw;
       background: var(--panel);
       border-left: 1px solid var(--border);
-      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.35);
+    }
+    .sidebar-body {
+      flex: 1;
+      padding: 16px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -145,17 +159,17 @@
       line-height: 1.6;
       padding: 20px;
     }
-    .placeholder h2 { color: var(--text); margin-bottom: 8px; font-size: 1.2rem; }
+    .placeholder h2 { color: var(--text); margin-bottom: 8px; font-size: 1.15rem; }
     .plz-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 10px;
     }
-    .plz-title { font-size: 1.35rem; font-weight: 700; }
-    .plz-sub { color: var(--muted); font-size: 0.85rem; margin-top: 3px; }
+    .plz-title { font-size: 1.28rem; font-weight: 700; }
+    .plz-sub { color: var(--muted); font-size: 0.84rem; margin-top: 3px; }
     .trust-pill {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       background: rgba(56, 189, 248, 0.15);
       color: #7dd3fc;
       border: 1px solid rgba(56, 189, 248, 0.35);
@@ -164,37 +178,36 @@
       white-space: nowrap;
     }
     .section-title {
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       color: var(--muted);
-      margin-bottom: 8px;
+      margin-bottom: 7px;
       font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 11px 12px;
     }
-    .card-label { font-size: 0.78rem; color: var(--muted); }
-    .card-val { font-size: 1.15rem; font-weight: 700; margin-top: 3px; }
-    .card-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
-    .bar-wrap { margin-top: 8px; }
+    .card-label { font-size: 0.77rem; color: var(--muted); }
+    .card-val { font-size: 1.1rem; font-weight: 700; margin-top: 3px; }
+    .card-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .bar-wrap { margin-top: 6px; }
     .bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
     .bar-bg { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
     .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .tag {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       background: var(--bg);
       border: 1px solid var(--border);
-      padding: 5px 9px;
+      padding: 5px 8px;
       border-radius: 7px;
     }
     .loading-overlay {
@@ -206,28 +219,104 @@
       border: 1px solid var(--border);
       padding: 8px 16px;
       border-radius: 99px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       z-index: 1000;
     }
     .legend {
       position: absolute;
-      bottom: 20px;
+      bottom: 84px;
       left: 16px;
       background: rgba(30, 41, 59, 0.92);
       border: 1px solid var(--border);
-      padding: 10px 12px;
+      padding: 9px 11px;
       border-radius: 8px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       z-index: 900;
     }
     .legend-bar {
-      width: 160px;
-      height: 10px;
+      width: 155px;
+      height: 9px;
       border-radius: 4px;
-      margin: 6px 0 3px;
-      background: linear-gradient(90deg, #1e293b, #065f46, #10b981, #fbbf24);
+      margin: 5px 0 3px;
+      background: linear-gradient(90deg, #1e293b, #065f46, #10b981, #facc15, #f97316);
     }
-    .legend-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.72rem; }
+    .legend-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.7rem; }
+
+    /* Zeitraffer-Player */
+    .timelapse-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      max-width: 640px;
+      margin: 0 auto;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 950;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .tl-play {
+      background: var(--accent);
+      color: #06281e;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tl-year {
+      font-size: 1.05rem;
+      font-weight: 800;
+      min-width: 64px;
+      text-align: center;
+      color: var(--solar);
+    }
+    .tl-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Rangliste & Vergleich */
+    .rank-list { display: flex; flex-direction: column; gap: 6px; }
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: border-color 0.15s;
+    }
+    .rank-row:hover { border-color: var(--accent); }
+    .rank-num {
+      font-weight: 800;
+      color: var(--solar);
+      min-width: 28px;
+    }
+    .cmp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    .cmp-table th, .cmp-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    .cmp-table th:first-child, .cmp-table td:first-child { text-align: left; color: var(--muted); }
+    .winner { color: var(--accent); font-weight: 700; }
+    .chart-box svg { width: 100%; height: 150px; display: block; }
   </style>
 </head>
 <body>
@@ -243,7 +332,7 @@
     </div>
 
     <div class="layer-controls">
-      <button class="layer-btn active" data-metric="ee_per_capita">EE / Einwohner</button>
+      <button class="layer-btn active" data-metric="ee_per_capita">EE / Einw.</button>
       <button class="layer-btn" data-metric="solar_kw">Solar</button>
       <button class="layer-btn" data-metric="wind_kw">Wind</button>
       <button class="layer-btn" data-metric="storage_kwh">Speicher</button>
@@ -252,19 +341,35 @@
   </header>
 
   <main>
-    <div id="map"></div>
-    <div id="loading" class="loading-overlay">⏳ Lade 8.173 PLZ-Gebiete...</div>
-    <div class="legend">
-      <div id="legend-title">Erneuerbare pro Einwohner</div>
-      <div class="legend-bar" id="legend-bar"></div>
-      <div class="legend-labels"><span>wenig</span><span>mittel</span><span>hoch</span></div>
+    <div id="map-wrap">
+      <div id="map"></div>
+      <div id="loading" class="loading-overlay">⏳ Lade 8.173 PLZ-Gebiete...</div>
+      <div class="legend">
+        <div id="legend-title">Erneuerbare pro Einwohner</div>
+        <div class="legend-bar" id="legend-bar"></div>
+        <div class="legend-labels"><span>wenig</span><span>mittel</span><span>hoch</span></div>
+      </div>
+
+      <div class="timelapse-bar">
+        <button id="tl-play" class="tl-play">▶ Zeitraffer</button>
+        <input id="tl-slider" class="tl-slider" type="range" min="2000" max="2026" value="2026" />
+        <div id="tl-year" class="tl-year">Aktuell</div>
+        <button id="tl-reset" class="mini-btn" title="Zurück zum aktuellen Stand">Aktuell</button>
+      </div>
     </div>
 
     <aside id="sidebar">
-      <div class="placeholder">
-        <h2>Entdecke deine Region</h2>
-        <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte oder gib oben deine Postleitzahl ein.</p>
-        <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal.</p>
+      <div class="sidebar-tabs">
+        <button class="tab-btn active" data-tab="detail">📍 Region</button>
+        <button class="tab-btn" data-tab="compare">⚖️ Vergleich</button>
+        <button class="tab-btn" data-tab="ranking">🏆 Rangliste</button>
+      </div>
+      <div id="sidebar-body" class="sidebar-body">
+        <div class="placeholder">
+          <h2>Entdecke deine Region</h2>
+          <p>Klicke auf ein PLZ-Gebiet auf der Deutschlandkarte, nutze den Zeitraffer unten oder schau in die Top-20-Rangliste.</p>
+          <p style="margin-top:12px; font-size:0.8rem;">Datenbasis: Marktstammdatenregister (MaStR) &amp; Zensus 2022 · 100 % lokal.</p>
+        </div>
       </div>
     </aside>
   </main>
@@ -273,11 +378,24 @@
   <script>
     const map = L.map("map", { preferCanvas: true, zoomControl: true }).setView([51.25, 10.4], 6);
 
-    let mapSummary = {};
+    let liveMapSummary = {};
+    let activeMapData = {};
     let geoLayer = null;
     let currentMetric = "ee_per_capita";
     let selectedPlz = null;
+    let selectedDetail = null;
+    let selectedTimeline = null;
+    let comparePlzB = null;
+    let compareDetailB = null;
+    let activeTab = "detail";
     let plzLayerIndex = {};
+
+    // Zeitraffer-Status
+    let tlMaxYear = 2026;
+    let tlCurrentYear = null; // null = Aktuell
+    let tlPlaying = false;
+    let tlTimer = null;
+    const tlFrontendCache = {};
 
     const METRIC_CONFIG = {
       ee_per_capita: { label: "Erneuerbare pro Einwohner (kW/Einw.)", scale: [0.5, 2, 5, 15], colors: ["#1e293b", "#065f46", "#10b981", "#facc15", "#f97316"] },
@@ -298,7 +416,7 @@
 
     function styleFeature(feature) {
       const plz = feature.properties.plz;
-      const stats = mapSummary[plz];
+      const stats = activeMapData[plz];
       const val = stats ? stats[currentMetric] : 0;
       const isSelected = plz === selectedPlz;
       return {
@@ -311,32 +429,87 @@
 
     function fmtPower(kw) {
       if (!kw) return "0 kW";
-      if (kw >= 1000) return (kw / 1000).toFixed(2).replace(".", ",") + " MW";
+      if (Math.abs(kw) >= 1000) return (kw / 1000).toFixed(2).replace(".", ",") + " MW";
       return Math.round(kw).toLocaleString("de-DE") + " kW";
     }
 
     function fmtEnergy(kwh) {
       if (!kwh) return "0 kWh";
-      if (kwh >= 1000) return (kwh / 1000).toFixed(2).replace(".", ",") + " MWh";
+      if (Math.abs(kwh) >= 1000) return (kwh / 1000).toFixed(2).replace(".", ",") + " MWh";
       return Math.round(kwh).toLocaleString("de-DE") + " kWh";
     }
 
-    async function selectPlz(plz, zoomTo = false) {
-      selectedPlz = plz;
-      if (geoLayer) geoLayer.setStyle(styleFeature);
-      if (zoomTo && plzLayerIndex[plz]) {
-        map.fitBounds(plzLayerIndex[plz].getBounds(), { maxZoom: 11, padding: [30, 30] });
-      }
+    function buildTimelineSvg(events) {
+      if (!events || !events.length) return '<div class="card-sub">Keine Zeitreihendaten vorhanden.</div>';
+      const years = [];
+      for (let y = 2000; y <= tlMaxYear; y++) years.push(y);
 
-      const sidebar = document.getElementById("sidebar");
-      sidebar.innerHTML = `<div class="placeholder">Lade Daten für PLZ ${plz}...</div>`;
+      const cumSolar = {}, cumWind = {};
+      let runSolar = 0, runWind = 0;
 
-      const res = await fetch(`/api/plz/${plz}`);
-      if (!res.ok) {
-        sidebar.innerHTML = `<div class="placeholder">Keine Daten für PLZ ${plz} gefunden.</div>`;
+      // Vor-2000-Bestand
+      events.forEach(ev => {
+        const y = parseInt(ev.month.slice(0, 4), 10);
+        if (y < 2000) {
+          if (ev.energy_type === "solar" || ev.energy_type === "balkon_pv") runSolar += ev.delta_kw;
+          if (ev.energy_type === "wind") runWind += ev.delta_kw;
+        }
+      });
+
+      const byYear = {};
+      events.forEach(ev => {
+        const y = parseInt(ev.month.slice(0, 4), 10);
+        if (y >= 2000) {
+          if (!byYear[y]) byYear[y] = { solar: 0, wind: 0 };
+          if (ev.energy_type === "solar" || ev.energy_type === "balkon_pv") byYear[y].solar += ev.delta_kw;
+          if (ev.energy_type === "wind") byYear[y].wind += ev.delta_kw;
+        }
+      });
+
+      let maxVal = 1;
+      years.forEach(y => {
+        if (byYear[y]) {
+          runSolar = Math.max(0, runSolar + byYear[y].solar);
+          runWind = Math.max(0, runWind + byYear[y].wind);
+        }
+        cumSolar[y] = runSolar;
+        cumWind[y] = runWind;
+        maxVal = Math.max(maxVal, runSolar, runWind);
+      });
+
+      const W = 380, H = 135, padL = 8, padR = 8, padT = 12, padB = 22;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const xPos = idx => padL + (idx / (years.length - 1)) * plotW;
+      const yPos = val => padT + plotH - (val / maxVal) * plotH;
+
+      const solarPts = years.map((y, i) => `${xPos(i).toFixed(1)},${yPos(cumSolar[y]).toFixed(1)}`).join(" ");
+      const windPts  = years.map((y, i) => `${xPos(i).toFixed(1)},${yPos(cumWind[y]).toFixed(1)}`).join(" ");
+
+      return `
+        <svg viewBox="0 0 ${W} ${H}">
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#334155" stroke-width="1"/>
+          <polyline fill="none" stroke="#f59e0b" stroke-width="2.2" points="${solarPts}" />
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${windPts}" />
+          <text x="${padL}" y="${H - 5}" fill="#94a3b8" font-size="10">2000</text>
+          <text x="${W / 2 - 12}" y="${H - 5}" fill="#94a3b8" font-size="10">2013</text>
+          <text x="${W - 34}" y="${H - 5}" fill="#94a3b8" font-size="10">${tlMaxYear}</text>
+          <text x="${W - 8}" y="${padT + 2}" fill="#94a3b8" font-size="10" text-anchor="end">Max: ${fmtPower(maxVal)}</text>
+        </svg>
+        <div class="card-sub" style="display:flex; gap:14px; margin-top:2px;">
+          <span style="color:#f59e0b">━ Solar (+Balkon)</span>
+          <span style="color:#38bdf8">━ Windkraft</span>
+        </div>
+      `;
+    }
+
+    function renderDetailTab() {
+      const body = document.getElementById("sidebar-body");
+      if (!selectedDetail) {
+        body.innerHTML = `<div class="placeholder"><h2>Entdecke deine Region</h2><p>Klicke auf eine PLZ auf der Karte oder suche oben nach deinem Ort.</p></div>`;
         return;
       }
-      const d = await res.json();
+      const d = selectedDetail;
       const ib = d.in_betrieb || {};
       const fp = d.fingerprint || {};
       const de = fp.benchmarks_de || {};
@@ -357,20 +530,16 @@
         ? (fp.kw_per_capita / de.kw_per_capita).toFixed(1).replace(".", ",") + "x DE-Schnitt"
         : "–";
 
-      // Letzte 12 Monate
-      const r12 = d.recent_12m || {};
-      const r12Items = Object.entries(r12)
+      const r12Items = Object.entries(d.recent_12m || {})
         .filter(([, v]) => v.delta_kw !== 0 || v.delta_count !== 0)
         .map(([k, v]) => `<span class="tag"><b>${k}</b>: ${v.delta_kw >= 0 ? "+" : ""}${fmtPower(v.delta_kw)} (${v.delta_count >= 0 ? "+" : ""}${v.delta_count})</span>`)
         .join("");
 
-      // Geplante Projekte
-      const plan = d.in_planung || {};
-      const planItems = Object.entries(plan)
+      const planItems = Object.entries(d.in_planung || {})
         .map(([k, v]) => `<span class="tag" style="border-color:rgba(244,63,94,0.45)"><b>${k}</b>: ${fmtPower(v.capacity_kw)} (${v.unit_count} Anl.)</span>`)
         .join("");
 
-      sidebar.innerHTML = `
+      body.innerHTML = `
         <div class="plz-header">
           <div>
             <div class="plz-title">${d.plz} · ${d.name || "Unbekannt"}</div>
@@ -379,44 +548,49 @@
           <span class="trust-pill">Registerdaten (MaStR)</span>
         </div>
 
-        <div>
-          <div class="section-title">Installierte Leistung (in Betrieb)</div>
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-label" style="color:var(--solar)">☀ Solar (+ Balkon-PV)</div>
-              <div class="card-val">${fmtPower(solarKw)}</div>
-              <div class="card-sub">${solarCnt.toLocaleString("de-DE")} Anlagen (${(ib.balkon_pv?.unit_count || 0).toLocaleString("de-DE")} Balkon)</div>
-            </div>
-            <div class="card">
-              <div class="card-label" style="color:var(--wind)">🌬 Windkraft</div>
-              <div class="card-val">${fmtPower(windKw)}</div>
-              <div class="card-sub">${windCnt.toLocaleString("de-DE")} Anlagen</div>
-            </div>
-            <div class="card">
-              <div class="card-label" style="color:var(--storage)">🔋 Batteriespeicher</div>
-              <div class="card-val">${fmtEnergy(storKwh)}</div>
-              <div class="card-sub">${fmtPower(storKw)} · ${storCnt.toLocaleString("de-DE")} Speicher</div>
-            </div>
-            <div class="card">
-              <div class="card-label" style="color:var(--accent)">🌿 Biomasse &amp; Wasser</div>
-              <div class="card-val">${fmtPower(bioWaterKw)}</div>
-              <div class="card-sub">${((ib.biomasse?.unit_count || 0) + (ib.wasser?.unit_count || 0)).toLocaleString("de-DE")} Anlagen</div>
-            </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-label" style="color:var(--solar)">☀ Solar (+ Balkon-PV)</div>
+            <div class="card-val">${fmtPower(solarKw)}</div>
+            <div class="card-sub">${solarCnt.toLocaleString("de-DE")} Anl. (${(ib.balkon_pv?.unit_count || 0).toLocaleString("de-DE")} Balkon)</div>
+          </div>
+          <div class="card">
+            <div class="card-label" style="color:var(--wind)">🌬 Windkraft</div>
+            <div class="card-val">${fmtPower(windKw)}</div>
+            <div class="card-sub">${windCnt.toLocaleString("de-DE")} Anlagen</div>
+          </div>
+          <div class="card">
+            <div class="card-label" style="color:var(--storage)">🔋 Batteriespeicher</div>
+            <div class="card-val">${fmtEnergy(storKwh)}</div>
+            <div class="card-sub">${fmtPower(storKw)} · ${storCnt.toLocaleString("de-DE")} Speicher</div>
+          </div>
+          <div class="card">
+            <div class="card-label" style="color:var(--accent)">🌿 Biomasse &amp; Wasser</div>
+            <div class="card-val">${fmtPower(bioWaterKw)}</div>
+            <div class="card-sub">${((ib.biomasse?.unit_count || 0) + (ib.wasser?.unit_count || 0)).toLocaleString("de-DE")} Anlagen</div>
           </div>
         </div>
 
         <div class="card">
-          <div class="section-title" style="margin-bottom:6px;">Regionaler Energie-Fingerabdruck</div>
+          <div class="section-title" style="margin-bottom:4px;">
+            <span>Regionaler Energie-Fingerabdruck</span>
+            <button class="mini-btn" id="btn-start-compare">⚖️ Vergleichen</button>
+          </div>
           <div class="bar-wrap">
             <div class="bar-label">
               <span>EE pro Einwohner: <b>${fp.kw_per_capita != null ? fp.kw_per_capita.toFixed(2).replace(".", ",") + " kW" : "–"}</b></span>
               <span style="color:var(--accent)">${factorDe}</span>
             </div>
             <div class="bar-bg"><div class="bar-fill" style="width:${capRatio}%"></div></div>
-            <div class="card-sub" style="margin-top:6px;">
-              DE-Durchschnitt: ${(de.kw_per_capita || 0).toFixed(2).replace(".", ",")} kW/Einw. · Flächendichte: ${fp.kw_per_km2 != null ? Math.round(fp.kw_per_km2).toLocaleString("de-DE") + " kW/km²" : "–"}
+            <div class="card-sub" style="margin-top:5px;">
+              DE-Schnitt: ${(de.kw_per_capita || 0).toFixed(2).replace(".", ",")} kW/Einw. · Dichte: ${fp.kw_per_km2 != null ? Math.round(fp.kw_per_km2).toLocaleString("de-DE") + " kW/km²" : "–"}
             </div>
           </div>
+        </div>
+
+        <div class="card chart-box">
+          <div class="section-title">Ausbau-Verlauf (2000 – ${tlMaxYear})</div>
+          ${buildTimelineSvg(selectedTimeline)}
         </div>
 
         <div>
@@ -425,11 +599,219 @@
         </div>
 
         <div>
-          <div class="section-title">Geplante Projekte (Status: in Planung)</div>
+          <div class="section-title">Geplante Projekte (in Planung)</div>
           <div class="tag-row">${planItems || '<span class="card-sub">Aktuell keine geplanten Anlagen im MaStR.</span>'}</div>
         </div>
       `;
+
+      document.getElementById("btn-start-compare")?.addEventListener("click", () => switchTab("compare"));
     }
+
+    function renderCompareTab() {
+      const body = document.getElementById("sidebar-body");
+      const a = selectedDetail;
+      const b = compareDetailB;
+
+      const getVal = (d, key) => {
+        if (!d) return 0;
+        const ib = d.in_betrieb || {};
+        if (key === "ee_cap") return d.fingerprint?.kw_per_capita || 0;
+        if (key === "solar") return (ib.solar?.capacity_kw || 0) + (ib.balkon_pv?.capacity_kw || 0);
+        if (key === "wind") return ib.wind?.capacity_kw || 0;
+        if (key === "stor") return ib.speicher?.storage_kwh || 0;
+        if (key === "pop") return d.meta?.population || 0;
+        return 0;
+      };
+
+      let tableHtml = `<div class="placeholder"><p>Wähle links auf der Karte Region A und gib unten eine zweite PLZ für Region B ein.</p></div>`;
+      if (a && b) {
+        const rows = [
+          ["Einwohner", getVal(a, "pop").toLocaleString("de-DE"), getVal(b, "pop").toLocaleString("de-DE"), 0, 0],
+          ["EE / Einw.", getVal(a, "ee_cap").toFixed(2).replace(".", ",") + " kW", getVal(b, "ee_cap").toFixed(2).replace(".", ",") + " kW", getVal(a, "ee_cap"), getVal(b, "ee_cap")],
+          ["Solar", fmtPower(getVal(a, "solar")), fmtPower(getVal(b, "solar")), getVal(a, "solar"), getVal(b, "solar")],
+          ["Wind", fmtPower(getVal(a, "wind")), fmtPower(getVal(b, "wind")), getVal(a, "wind"), getVal(b, "wind")],
+          ["Speicher", fmtEnergy(getVal(a, "stor")), fmtEnergy(getVal(b, "stor")), getVal(a, "stor"), getVal(b, "stor")],
+        ];
+        tableHtml = `
+          <div class="card">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>Kennzahl</th>
+                  <th>${a.plz}<br><span style="font-weight:400;color:var(--muted)">${a.name}</span></th>
+                  <th>${b.plz}<br><span style="font-weight:400;color:var(--muted)">${b.name}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(([lbl, va, vb, na, nb]) => `
+                  <tr>
+                    <td>${lbl}</td>
+                    <td class="${na > nb ? 'winner' : ''}">${va}</td>
+                    <td class="${nb > na ? 'winner' : ''}">${vb}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      body.innerHTML = `
+        <div class="card">
+          <div class="section-title">Zweite Region (PLZ B) wählen</div>
+          <div style="display:flex; gap:8px;">
+            <input id="cmp-input" type="text" placeholder="z. B. 10115 oder 80331" value="${comparePlzB || ''}"
+              style="flex:1; padding:7px 10px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
+            <button id="cmp-go" class="tl-play">Vergleichen</button>
+          </div>
+          <div class="card-sub" style="margin-top:6px;">Region A ist deine aktuell gewählte PLZ (${a ? a.plz + ' ' + a.name : 'noch keine gewählt'}).</div>
+        </div>
+        ${tableHtml}
+      `;
+
+      document.getElementById("cmp-go")?.addEventListener("click", async () => {
+        const val = document.getElementById("cmp-input").value.trim();
+        if (!val) return;
+        const res = await fetch(`/api/plz/${encodeURIComponent(val)}`);
+        if (!res.ok) { alert("PLZ nicht gefunden."); return; }
+        comparePlzB = val;
+        compareDetailB = await res.json();
+        renderCompareTab();
+      });
+    }
+
+    async function renderRankingTab(metric = "ee_per_capita") {
+      const body = document.getElementById("sidebar-body");
+      body.innerHTML = `
+        <div class="card">
+          <div class="section-title">Energie-Wettbewerb · Top 20 in Deutschland</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="mini-btn rank-m" data-m="ee_per_capita">EE / Einw.</button>
+            <button class="mini-btn rank-m" data-m="solar_kw">Solar</button>
+            <button class="mini-btn rank-m" data-m="wind_kw">Wind</button>
+            <button class="mini-btn rank-m" data-m="storage_kwh">Speicher</button>
+          </div>
+        </div>
+        <div id="rank-content" class="rank-list"><div class="placeholder">Lade Rangliste...</div></div>
+      `;
+
+      body.querySelectorAll(".rank-m").forEach(btn => {
+        if (btn.dataset.m === metric) {
+          btn.style.background = "var(--accent)";
+          btn.style.color = "#06281e";
+        }
+        btn.addEventListener("click", () => renderRankingTab(btn.dataset.m));
+      });
+
+      const res = await fetch(`/api/rankings?metric=${metric}&limit=20`);
+      const data = await res.json();
+      const fmtRankVal = (v) => {
+        if (metric === "ee_per_capita") return v.toFixed(2).replace(".", ",") + " kW/Einw.";
+        if (metric === "storage_kwh") return fmtEnergy(v);
+        return fmtPower(v);
+      };
+
+      const listEl = document.getElementById("rank-content");
+      listEl.innerHTML = data.items.map(it => `
+        <div class="rank-row" data-plz="${it.plz}">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="rank-num">#${it.rank}</span>
+            <div>
+              <b>${it.plz}</b> ${it.name}
+              <div class="card-sub">${it.population.toLocaleString("de-DE")} Einw.</div>
+            </div>
+          </div>
+          <b>${fmtRankVal(it.value)}</b>
+        </div>
+      `).join("");
+
+      listEl.querySelectorAll(".rank-row").forEach(row => {
+        row.addEventListener("click", () => {
+          switchTab("detail");
+          selectPlz(row.dataset.plz, true);
+        });
+      });
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      if (tab === "detail") renderDetailTab();
+      else if (tab === "compare") renderCompareTab();
+      else if (tab === "ranking") renderRankingTab();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    async function selectPlz(plz, zoomTo = false) {
+      selectedPlz = plz;
+      if (geoLayer) geoLayer.setStyle(styleFeature);
+      if (zoomTo && plzLayerIndex[plz]) {
+        map.fitBounds(plzLayerIndex[plz].getBounds(), { maxZoom: 11, padding: [30, 30] });
+      }
+
+      const [detRes, tlRes] = await Promise.all([
+        fetch(`/api/plz/${plz}`),
+        fetch(`/api/plz/${plz}/timeline`),
+      ]);
+      if (!detRes.ok) return;
+      selectedDetail = await detRes.json();
+      selectedTimeline = tlRes.ok ? (await tlRes.json()).events : [];
+      if (activeTab === "detail") renderDetailTab();
+      else if (activeTab === "compare") renderCompareTab();
+    }
+
+    // Zeitraffer-Logik
+    async function setTimelapseYear(year) {
+      tlCurrentYear = year;
+      document.getElementById("tl-slider").value = year;
+      document.getElementById("tl-year").textContent = String(year);
+
+      if (!tlFrontendCache[year]) {
+        const res = await fetch(`/api/map/timelapse?year=${year}`);
+        const json = await res.json();
+        tlFrontendCache[year] = json.plz || {};
+      }
+      activeMapData = tlFrontendCache[year];
+      if (geoLayer) geoLayer.setStyle(styleFeature);
+    }
+
+    function resetToLive() {
+      stopTimelapse();
+      tlCurrentYear = null;
+      document.getElementById("tl-slider").value = tlMaxYear;
+      document.getElementById("tl-year").textContent = "Aktuell";
+      activeMapData = liveMapSummary;
+      if (geoLayer) geoLayer.setStyle(styleFeature);
+    }
+
+    function stopTimelapse() {
+      tlPlaying = false;
+      clearInterval(tlTimer);
+      document.getElementById("tl-play").textContent = "▶ Zeitraffer";
+    }
+
+    document.getElementById("tl-slider").addEventListener("input", (e) => {
+      stopTimelapse();
+      setTimelapseYear(parseInt(e.target.value, 10));
+    });
+
+    document.getElementById("tl-reset").addEventListener("click", resetToLive);
+
+    document.getElementById("tl-play").addEventListener("click", () => {
+      if (tlPlaying) { stopTimelapse(); return; }
+      tlPlaying = true;
+      document.getElementById("tl-play").textContent = "⏸ Pause";
+      let y = (tlCurrentYear === null || tlCurrentYear >= tlMaxYear) ? 2000 : tlCurrentYear;
+      setTimelapseYear(y);
+      tlTimer = setInterval(() => {
+        y += 1;
+        if (y > tlMaxYear) { stopTimelapse(); return; }
+        setTimelapseYear(y);
+      }, 650);
+    });
 
     // Ebenen-Umschalter
     document.querySelectorAll(".layer-btn").forEach(btn => {
@@ -468,7 +850,8 @@
           el.addEventListener("click", () => {
             const plz = el.dataset.plz;
             searchResults.style.display = "none";
-            searchInput.value = `${plz}`;
+            searchInput.value = plz;
+            switchTab("detail");
             selectPlz(plz, true);
           });
         });
@@ -487,9 +870,14 @@
         fetch("/api/map/boundaries"),
       ]);
       const meta = await metaRes.json();
+      tlMaxYear = meta.timelapse_max_year || 2026;
+      const slider = document.getElementById("tl-slider");
+      slider.max = tlMaxYear;
+      slider.value = tlMaxYear;
       document.getElementById("meta-badge").textContent = `MaStR-Stand: ${meta.data_updated || "lokal"}`;
 
-      mapSummary = await summaryRes.json();
+      liveMapSummary = await summaryRes.json();
+      activeMapData = liveMapSummary;
       const geojson = await geoRes.json();
 
       geoLayer = L.geoJSON(geojson, {

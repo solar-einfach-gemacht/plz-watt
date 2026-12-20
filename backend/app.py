@@ -1,7 +1,7 @@
 """
-RegioStrom – Backend API (Stufe M3)
+RegioStrom – Backend API (Stufe M4)
 Schlankes FastAPI-Backend auf Basis von DuckDB + Parquet/GeoJSON (komplett offline-fähig).
-Liefert die API-Endpunkte und das Web-Frontend unter http://127.0.0.1:8000 aus.
+Liefert die API-Endpunkte inkl. Zeitraffer & Ranglisten und das Web-Frontend unter http://127.0.0.1:8000 aus.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     app = FastAPI(
         title="RegioStrom API",
-        version="0.1.0",
+        version="0.2.0",
         description="Offenes regionales Energie-Dashboard auf Basis von MaStR & Zensus 2022.",
     )
 
@@ -30,6 +30,9 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     timeseries_file = data_dir / "plz_timeseries.parquet"
     meta_file = data_dir / "plz_meta.parquet"
     boundaries_file = data_dir / "plz_boundaries.geojson"
+
+    # Kleiner RAM-Cache für blitzschnelles Ziehen am Zeitraffer-Regler
+    timelapse_cache: dict[int, dict[str, dict[str, float]]] = {}
 
     def _query(sql: str, params: list[Any] | None = None) -> list[tuple]:
         con = duckdb.connect(database=":memory:")
@@ -88,11 +91,24 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
         if summary_file.exists():
             updated = datetime.fromtimestamp(summary_file.stat().st_mtime).strftime("%Y-%m-%d")
 
+        current_year = datetime.now().year
+        current_month = datetime.now().strftime("%Y-%m")
+        max_year = current_year
+        if timeseries_file.exists():
+            row = _query(
+                f"SELECT MAX(month) FROM '{timeseries_file.as_posix()}' WHERE month <= ?",
+                [current_month],
+            )[0]
+            if row and row[0] and len(row[0]) >= 4:
+                max_year = min(current_year, int(row[0][:4]))
+
         return {
             "project": "RegioStrom",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "data_trust": "registerdaten",
             "data_updated": updated,
+            "timelapse_min_year": 2000,
+            "timelapse_max_year": max_year,
             "sources": [
                 {"name": "Marktstammdatenregister (MaStR)", "license": "dl-de/by-2-0"},
                 {"name": "Destatis Zensus 2022 (100m-Gitter)", "license": "dl-de/by-2-0"},
@@ -126,7 +142,6 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
         if not summary_file.exists():
             raise HTTPException(status_code=503, detail="MaStR-Daten nicht gefunden.")
 
-        # Metadaten (auch abfangen, falls PLZ eine der 6 Sonder-PLZ ohne Geometrie ist)
         meta_rows = (
             _query(
                 f"SELECT plz, name, population, area_km2, center_lat, center_lon "
@@ -137,7 +152,6 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
             else []
         )
 
-        # Anlagenbestand aus MaStR
         unit_rows = _query(
             f"""
             SELECT energy_type, status, capacity_kw, storage_kwh, unit_count
@@ -169,7 +183,6 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
             elif status == "in_planung":
                 in_planung[etype] = entry
 
-        # Summen für Erneuerbare (ohne Speicher, da Speicher keine Erzeuger sind)
         ee_types = ("solar", "balkon_pv", "wind", "biomasse", "wasser")
         total_ee_kw = sum(in_betrieb.get(t, {}).get("capacity_kw", 0.0) for t in ee_types)
         total_solar_kw = (
@@ -178,10 +191,13 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
         )
         total_wind_kw = in_betrieb.get("wind", {}).get("capacity_kw", 0.0)
 
-        # Letzte 12 Monate Zubau aus Zeitreihe
         recent_12m: dict[str, dict[str, Any]] = {}
         if timeseries_file.exists():
-            max_month_row = _query(f"SELECT MAX(month) FROM '{timeseries_file.as_posix()}'")[0]
+            current_month = datetime.now().strftime("%Y-%m")
+            max_month_row = _query(
+                f"SELECT MAX(month) FROM '{timeseries_file.as_posix()}' WHERE month <= ?",
+                [current_month],
+            )[0]
             max_month = max_month_row[0]
             if max_month and len(max_month) == 7:
                 year, month = int(max_month[:4]), int(max_month[5:7])
@@ -190,10 +206,10 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
                     f"""
                     SELECT energy_type, ROUND(SUM(delta_kw), 2), ROUND(SUM(delta_kwh), 2), SUM(delta_count)
                     FROM '{timeseries_file.as_posix()}'
-                    WHERE plz = ? AND month > ?
+                    WHERE plz = ? AND month > ? AND month <= ?
                     GROUP BY energy_type
                     """,
-                    [plz, cutoff],
+                    [plz, cutoff, max_month],
                 )
                 for etype, d_kw, d_kwh, d_cnt in ts_rows:
                     recent_12m[etype] = {
@@ -297,6 +313,129 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
                 "ee_per_capita": float(r[6]),
             }
             for r in rows
+        }
+
+    @app.get("/api/map/timelapse")
+    def get_map_timelapse(year: int = Query(..., ge=2000, le=2030)) -> dict[str, Any]:
+        """Liefert den kumulierten Ausbaustand pro PLZ bis Ende des gewählten Jahres (YYYY-12)."""
+        if not timeseries_file.exists() or not meta_file.exists():
+            return {"year": year, "data_trust": "registerdaten", "plz": {}}
+
+        if year not in timelapse_cache:
+            cutoff = f"{year:04d}-12"
+            rows = _query(
+                f"""
+                WITH agg AS (
+                    SELECT
+                        plz,
+                        GREATEST(0, SUM(CASE WHEN energy_type IN ('solar','balkon_pv') THEN delta_kw ELSE 0 END)) AS solar_kw,
+                        GREATEST(0, SUM(CASE WHEN energy_type='wind' THEN delta_kw ELSE 0 END)) AS wind_kw,
+                        GREATEST(0, SUM(CASE WHEN energy_type='speicher' THEN delta_kwh ELSE 0 END)) AS storage_kwh,
+                        GREATEST(0, SUM(CASE WHEN energy_type IN ('solar','balkon_pv','wind','biomasse','wasser') THEN delta_kw ELSE 0 END)) AS ee_kw
+                    FROM '{timeseries_file.as_posix()}'
+                    WHERE month <= ?
+                    GROUP BY plz
+                )
+                SELECT
+                    m.plz,
+                    ROUND(COALESCE(a.ee_kw, 0), 1) AS ee_kw,
+                    ROUND(COALESCE(a.solar_kw, 0), 1) AS solar_kw,
+                    ROUND(COALESCE(a.wind_kw, 0), 1) AS wind_kw,
+                    ROUND(COALESCE(a.storage_kwh, 0), 1) AS storage_kwh,
+                    CASE WHEN m.population > 0 THEN ROUND(COALESCE(a.ee_kw, 0) / m.population, 3) ELSE 0 END AS ee_per_capita
+                FROM '{meta_file.as_posix()}' m
+                LEFT JOIN agg a ON m.plz = a.plz
+                """,
+                [cutoff],
+            )
+            timelapse_cache[year] = {
+                r[0]: {
+                    "ee_kw": float(r[1]),
+                    "solar_kw": float(r[2]),
+                    "wind_kw": float(r[3]),
+                    "storage_kwh": float(r[4]),
+                    "planned_kw": 0.0,
+                    "ee_per_capita": float(r[5]),
+                }
+                for r in rows
+            }
+
+        return {
+            "year": year,
+            "data_trust": "registerdaten",
+            "plz": timelapse_cache[year],
+        }
+
+    @app.get("/api/rankings")
+    def get_rankings(
+        metric: str = Query("ee_per_capita"),
+        limit: int = Query(20, ge=1, le=100),
+    ) -> dict[str, Any]:
+        """Top-PLZ-Rangliste (Energie-Wettbewerb). Bei Pro-Kopf-Werten erst ab 100 Einwohnern."""
+        allowed = {
+            "ee_per_capita": ("ee_per_capita", "kW/Einw.", True),
+            "solar_kw": ("solar_kw", "kW", False),
+            "wind_kw": ("wind_kw", "kW", False),
+            "storage_kwh": ("storage_kwh", "kWh", False),
+            "ee_kw": ("ee_kw", "kW", False),
+        }
+        if metric not in allowed:
+            raise HTTPException(status_code=400, detail=f"Ungültige Metrik. Erlaubt: {list(allowed.keys())}")
+
+        col_name, unit, needs_min_pop = allowed[metric]
+        if not summary_file.exists() or not meta_file.exists():
+            return {"metric": metric, "unit": unit, "data_trust": "registerdaten", "items": []}
+
+        min_pop_clause = "WHERE m.population >= 100" if needs_min_pop else ""
+        rows = _query(
+            f"""
+            WITH agg AS (
+                SELECT
+                    plz,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type IN ('solar','balkon_pv') THEN capacity_kw ELSE 0 END) AS solar_kw,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type='wind' THEN capacity_kw ELSE 0 END) AS wind_kw,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type='speicher' THEN storage_kwh ELSE 0 END) AS storage_kwh,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type IN ('solar','balkon_pv','wind','biomasse','wasser') THEN capacity_kw ELSE 0 END) AS ee_kw
+                FROM '{summary_file.as_posix()}'
+                GROUP BY plz
+            ),
+            scored AS (
+                SELECT
+                    m.plz,
+                    m.name,
+                    m.population,
+                    ROUND(COALESCE(a.ee_kw, 0), 1) AS ee_kw,
+                    ROUND(COALESCE(a.solar_kw, 0), 1) AS solar_kw,
+                    ROUND(COALESCE(a.wind_kw, 0), 1) AS wind_kw,
+                    ROUND(COALESCE(a.storage_kwh, 0), 1) AS storage_kwh,
+                    CASE WHEN m.population > 0 THEN ROUND(COALESCE(a.ee_kw, 0) / m.population, 3) ELSE 0 END AS ee_per_capita
+                FROM '{meta_file.as_posix()}' m
+                LEFT JOIN agg a ON m.plz = a.plz
+                {min_pop_clause}
+            )
+            SELECT plz, name, population, {col_name} AS value
+            FROM scored
+            WHERE {col_name} > 0
+            ORDER BY {col_name} DESC
+            LIMIT ?
+            """,
+            [limit],
+        )
+
+        return {
+            "metric": metric,
+            "unit": unit,
+            "data_trust": "registerdaten",
+            "items": [
+                {
+                    "rank": idx + 1,
+                    "plz": r[0],
+                    "name": r[1],
+                    "population": int(r[2]),
+                    "value": float(r[3]),
+                }
+                for idx, r in enumerate(rows)
+            ],
         }
 
     @app.get("/api/map/boundaries")
