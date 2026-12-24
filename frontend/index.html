@@ -38,13 +38,13 @@
       align-items: center;
       justify-content: space-between;
       padding: 0 16px;
-      gap: 14px;
+      gap: 12px;
       z-index: 1000;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-weight: 700;
       font-size: 1.15rem;
       white-space: nowrap;
@@ -58,10 +58,47 @@
       border-radius: 999px;
       font-weight: 600;
     }
+    .update-btn {
+      font-size: 0.72rem;
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .update-btn:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.25);
+      color: #ffffff;
+    }
+    .update-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      z-index: 3000;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+      display: none;
+      max-width: 90vw;
+    }
+    .toast.error { border-color: var(--planned); color: #fecdd3; }
     .search-box {
       position: relative;
-      width: 320px;
-      max-width: 38vw;
+      width: 300px;
+      max-width: 34vw;
     }
     .search-box input {
       width: 100%;
@@ -120,6 +157,11 @@
       border-color: var(--accent);
     }
     .mini-btn:hover { border-color: var(--accent); color: var(--text); }
+    .mini-btn.active-pill {
+      background: var(--storage);
+      color: #ffffff;
+      border-color: var(--storage);
+    }
     .city-btn {
       width: 100%;
       background: rgba(16, 185, 129, 0.14);
@@ -150,6 +192,21 @@
       background: rgba(15, 23, 42, 0.85) !important;
       color: #cbd5e1 !important;
       font-size: 11px !important;
+    }
+    .storage-subbar {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(168, 85, 247, 0.55);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      z-index: 950;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45);
     }
     #sidebar {
       width: 460px;
@@ -270,6 +327,26 @@
     .card-label { font-size: 0.77rem; color: var(--muted); }
     .card-val { font-size: 1.1rem; font-weight: 700; margin-top: 3px; }
     .card-sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .storage-breakdown {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .storage-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.8rem;
+      padding: 5px 8px;
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 7px;
+      border: 1px solid rgba(168, 85, 247, 0.18);
+    }
+    .storage-row-name { color: var(--text); font-weight: 600; }
+    .storage-row-range { color: var(--muted); font-size: 0.72rem; font-weight: 400; }
+    .storage-row-val { text-align: right; white-space: nowrap; }
     .bar-wrap { margin-top: 6px; }
     .bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
     .bar-bg { height: 7px; background: var(--bg); border-radius: 99px; overflow: hidden; }
@@ -411,6 +488,7 @@
     <div class="brand">
       ⚡ PLZ-Watt
       <span class="badge" id="meta-badge">Lade Datenstand...</span>
+      <button class="update-btn" id="btn-update-data" title="Optional: Prüft GitHub auf ein neueres MaStR-Datenpaket">🔄 Update</button>
     </div>
 
     <div class="search-box">
@@ -428,10 +506,21 @@
     </div>
   </header>
 
+  <div id="toast" class="toast"></div>
+
   <main>
     <div id="map-wrap">
       <div id="map"></div>
       <div id="loading" class="loading-overlay">⏳ Lade 8.173 PLZ-Gebiete...</div>
+
+      <div id="storage-subbar" class="storage-subbar">
+        <span style="font-size:0.74rem; color:var(--muted); padding:0 4px;">🔋 Speicher-Filter:</span>
+        <button class="mini-btn active-pill storage-sub-btn" data-metric="storage_kwh">Alle</button>
+        <button class="mini-btn storage-sub-btn" data-metric="heimspeicher_kwh">Heim (&lt;100 kWh)</button>
+        <button class="mini-btn storage-sub-btn" data-metric="gewerbespeicher_kwh">Gewerbe</button>
+        <button class="mini-btn storage-sub-btn" data-metric="grossspeicher_kwh">Groß (≥1 MWh)</button>
+      </div>
+
       <div class="legend">
         <div id="legend-title">Erneuerbare pro Einwohner</div>
         <div class="legend-bar" id="legend-bar"></div>
@@ -491,16 +580,69 @@
     let tlTimer = null;
     const tlFrontendCache = {};
 
-    const METRIC_CONFIG = {
-      ee_per_capita: { label: "Erneuerbare pro Einwohner (kW/Einw.)", scale: [0.5, 2, 5, 15], colors: ["#1e293b", "#065f46", "#10b981", "#facc15", "#f97316"] },
-      solar_kw:      { label: "Installierte Solarleistung (kW)",      scale: [2000, 10000, 25000, 60000], colors: ["#1e293b", "#78350f", "#d97706", "#f59e0b", "#fef08a"] },
-      wind_kw:       { label: "Installierte Windleistung (kW)",       scale: [1000, 10000, 40000, 100000], colors: ["#1e293b", "#0c4a6e", "#0284c7", "#38bdf8", "#bae6fd"] },
-      storage_kwh:   { label: "Speicherkapazität (kWh)",              scale: [1000, 5000, 15000, 40000], colors: ["#1e293b", "#4c1d95", "#7c3aed", "#a855f7", "#e9d5ff"] },
-      planned_kw:    { label: "Geplante Projekte (kW)",               scale: [500, 5000, 20000, 60000], colors: ["#1e293b", "#be123c", "#e11d48", "#f43f5e", "#fda4af"] },
+    const STORAGE_KEYS = ["heimspeicher", "gewerbespeicher", "grossspeicher", "speicher"];
+    const STORAGE_METRICS = new Set(["storage_kwh", "heimspeicher_kwh", "gewerbespeicher_kwh", "grossspeicher_kwh"]);
+
+    const TYPE_LABELS = {
+      solar: "Solar",
+      balkon_pv: "Balkon-PV",
+      wind: "Wind",
+      biomasse: "Biomasse",
+      wasser: "Wasser",
+      speicher: "Speicher",
+      heimspeicher: "Heimspeicher",
+      gewerbespeicher: "Gewerbespeicher",
+      grossspeicher: "Großspeicher",
     };
 
+    const METRIC_CONFIG = {
+      ee_per_capita:       { label: "Erneuerbare pro Einwohner (kW/Einw.)", scale: [0.5, 2, 5, 15],            colors: ["#1e293b", "#065f46", "#10b981", "#facc15", "#f97316"] },
+      solar_kw:            { label: "Installierte Solarleistung (kW)",      scale: [2000, 10000, 25000, 60000], colors: ["#1e293b", "#78350f", "#d97706", "#f59e0b", "#fef08a"] },
+      wind_kw:             { label: "Installierte Windleistung (kW)",       scale: [1000, 10000, 40000, 100000], colors: ["#1e293b", "#0c4a6e", "#0284c7", "#38bdf8", "#bae6fd"] },
+      storage_kwh:         { label: "Speicherkapazität gesamt (kWh)",       scale: [1000, 5000, 15000, 40000],  colors: ["#1e293b", "#4c1d95", "#7c3aed", "#a855f7", "#e9d5ff"] },
+      heimspeicher_kwh:    { label: "Heim- & Kleinspeicher < 100 kWh",      scale: [1000, 4000, 10000, 25000],  colors: ["#1e293b", "#4c1d95", "#7c3aed", "#a855f7", "#e9d5ff"] },
+      gewerbespeicher_kwh: { label: "Gewerbespeicher (100–999 kWh)",        scale: [100, 500, 1500, 5000],      colors: ["#1e293b", "#312e81", "#4f46e5", "#818cf8", "#c7d2fe"] },
+      grossspeicher_kwh:   { label: "Großspeicher (ab 1 MWh)",              scale: [1000, 10000, 50000, 200000], colors: ["#1e293b", "#701a75", "#a21caf", "#e879f9", "#fae8ff"] },
+      planned_kw:          { label: "Geplante Projekte (kW)",               scale: [500, 5000, 20000, 60000],   colors: ["#1e293b", "#be123c", "#e11d48", "#f43f5e", "#fda4af"] },
+    };
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.toggle("error", isError);
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 5500);
+    }
+
+    function getStorageTotals(bucket) {
+      const b = bucket || {};
+      let kw = 0, kwh = 0, count = 0;
+      STORAGE_KEYS.forEach(k => {
+        if (b[k]) {
+          kw += b[k].capacity_kw || 0;
+          kwh += b[k].storage_kwh || 0;
+          count += b[k].unit_count || 0;
+        }
+      });
+      return {
+        kw,
+        kwh,
+        count,
+        heim: b.heimspeicher || { capacity_kw: 0, storage_kwh: 0, unit_count: 0 },
+        gewerbe: b.gewerbespeicher || { capacity_kw: 0, storage_kwh: 0, unit_count: 0 },
+        gross: b.grossspeicher || { capacity_kw: 0, storage_kwh: 0, unit_count: 0 },
+        hasSplit: Boolean(b.heimspeicher || b.gewerbespeicher || b.grossspeicher),
+      };
+    }
+
+    function labelForType(k) {
+      return TYPE_LABELS[k] || k;
+    }
+
     function getColor(val, metric) {
-      const cfg = METRIC_CONFIG[metric];
+      const cfg = METRIC_CONFIG[metric] || METRIC_CONFIG.ee_per_capita;
       if (!val || val <= 0) return cfg.colors[0];
       for (let i = 0; i < cfg.scale.length; i++) {
         if (val < cfg.scale[i]) return cfg.colors[i + 1];
@@ -529,6 +671,7 @@
 
     function fmtEnergy(kwh) {
       if (!kwh) return "0 kWh";
+      if (Math.abs(kwh) >= 1000000) return (kwh / 1000000).toFixed(2).replace(".", ",") + " GWh";
       if (Math.abs(kwh) >= 1000) return (kwh / 1000).toFixed(2).replace(".", ",") + " MWh";
       return Math.round(kwh).toLocaleString("de-DE") + " kWh";
     }
@@ -636,6 +779,37 @@
       `;
     }
 
+    function buildStorageBreakdownHtml(stor) {
+      if (!stor.hasSplit) return "";
+      const rows = [
+        { icon: "🏠", name: "Heim- & Kleinspeicher", range: "< 100 kWh", d: stor.heim },
+        { icon: "🏭", name: "Gewerbespeicher", range: "100 – 999 kWh", d: stor.gewerbe },
+        { icon: "⚡", name: "Großspeicher", range: "ab 1 MWh", d: stor.gross },
+      ];
+      return `
+        <div class="card">
+          <div class="section-title" style="margin-bottom:4px;">
+            <span style="color:var(--storage)">🔋 Speicher nach Größenklasse</span>
+            <span class="card-sub" style="margin:0;">${stor.count.toLocaleString("de-DE")} gesamt</span>
+          </div>
+          <div class="storage-breakdown">
+            ${rows.map(r => `
+              <div class="storage-row">
+                <div>
+                  <span class="storage-row-name">${r.icon} ${r.name}</span>
+                  <div class="storage-row-range">${r.range} · ${(r.d.unit_count || 0).toLocaleString("de-DE")} Anl.</div>
+                </div>
+                <div class="storage-row-val">
+                  <b>${fmtEnergy(r.d.storage_kwh || 0)}</b>
+                  <div class="card-sub" style="margin:0;">${fmtPower(r.d.capacity_kw || 0)}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
     function renderDetailTab() {
       const body = document.getElementById("sidebar-body");
       if (!selectedDetail) {
@@ -651,9 +825,7 @@
       const solarCnt = (ib.solar?.unit_count || 0) + (ib.balkon_pv?.unit_count || 0);
       const windKw = ib.wind?.capacity_kw || 0;
       const windCnt = ib.wind?.unit_count || 0;
-      const storKw = ib.speicher?.capacity_kw || 0;
-      const storKwh = ib.speicher?.storage_kwh || 0;
-      const storCnt = ib.speicher?.unit_count || 0;
+      const stor = getStorageTotals(ib);
       const bioWaterKw = (ib.biomasse?.capacity_kw || 0) + (ib.wasser?.capacity_kw || 0);
 
       const capRatio = (fp.kw_per_capita && de.kw_per_capita)
@@ -665,11 +837,14 @@
 
       const r12Items = Object.entries(d.recent_12m || {})
         .filter(([, v]) => v.delta_kw !== 0 || v.delta_count !== 0)
-        .map(([k, v]) => `<span class="tag"><b>${k}</b>: ${v.delta_kw >= 0 ? "+" : ""}${fmtPower(v.delta_kw)} (${v.delta_count >= 0 ? "+" : ""}${v.delta_count})</span>`)
+        .map(([k, v]) => `<span class="tag"><b>${labelForType(k)}</b>: ${v.delta_kw >= 0 ? "+" : ""}${fmtPower(v.delta_kw)} (${v.delta_count >= 0 ? "+" : ""}${v.delta_count})</span>`)
         .join("");
 
       const planItems = Object.entries(d.in_planung || {})
-        .map(([k, v]) => `<span class="tag" style="border-color:rgba(244,63,94,0.45)"><b>${k}</b>: ${fmtPower(v.capacity_kw)} (${v.unit_count} Anl.)</span>`)
+        .map(([k, v]) => {
+          const extraKwh = (STORAGE_KEYS.includes(k) && v.storage_kwh > 0) ? ` / ${fmtEnergy(v.storage_kwh)}` : "";
+          return `<span class="tag" style="border-color:rgba(244,63,94,0.45)"><b>${labelForType(k)}</b>: ${fmtPower(v.capacity_kw)}${extraKwh} (${v.unit_count} Anl.)</span>`;
+        })
         .join("");
 
       const titleHtml = d.is_city
@@ -708,9 +883,9 @@
             <div class="card-sub">${windCnt.toLocaleString("de-DE")} Anlagen</div>
           </div>
           <div class="card">
-            <div class="card-label" style="color:var(--storage)">🔋 Batteriespeicher</div>
-            <div class="card-val">${fmtEnergy(storKwh)}</div>
-            <div class="card-sub">${fmtPower(storKw)} · ${storCnt.toLocaleString("de-DE")} Speicher</div>
+            <div class="card-label" style="color:var(--storage)">🔋 Speicher gesamt</div>
+            <div class="card-val">${fmtEnergy(stor.kwh)}</div>
+            <div class="card-sub">${fmtPower(stor.kw)} · ${stor.count.toLocaleString("de-DE")} Speicher</div>
           </div>
           <div class="card">
             <div class="card-label" style="color:var(--accent)">🌿 Biomasse &amp; Wasser</div>
@@ -718,6 +893,8 @@
             <div class="card-sub">${((ib.biomasse?.unit_count || 0) + (ib.wasser?.unit_count || 0)).toLocaleString("de-DE")} Anlagen</div>
           </div>
         </div>
+
+        ${buildStorageBreakdownHtml(stor)}
 
         <div class="card">
           <div class="section-title" style="margin-bottom:4px;">
@@ -771,7 +948,7 @@
       const m = selectedModel;
       const gen = m.estimated_generation_mwh || {};
       const dem = m.estimated_demand_mwh || {};
-      const baseStorageKwh = d.in_betrieb?.speicher?.storage_kwh || 0;
+      const baseStorageKwh = getStorageTotals(d.in_betrieb).kwh;
 
       const scenSolarMwh = (gen.solar_total || 0) * scen.pv;
       const scenWindMwh = (gen.wind || 0) * scen.wind;
@@ -886,7 +1063,10 @@
         if (key === "ee_cap") return d.fingerprint?.kw_per_capita || 0;
         if (key === "solar") return (ib.solar?.capacity_kw || 0) + (ib.balkon_pv?.capacity_kw || 0);
         if (key === "wind") return ib.wind?.capacity_kw || 0;
-        if (key === "stor") return ib.speicher?.storage_kwh || 0;
+        if (key === "stor") return getStorageTotals(ib).kwh;
+        if (key === "heim") return ib.heimspeicher?.storage_kwh || 0;
+        if (key === "gewerbe") return ib.gewerbespeicher?.storage_kwh || 0;
+        if (key === "gross") return ib.grossspeicher?.storage_kwh || 0;
         if (key === "pop") return d.meta?.population || 0;
         return 0;
       };
@@ -898,7 +1078,10 @@
           ["EE / Einw.", getVal(a, "ee_cap").toFixed(2).replace(".", ",") + " kW", getVal(b, "ee_cap").toFixed(2).replace(".", ",") + " kW", getVal(a, "ee_cap"), getVal(b, "ee_cap")],
           ["Solar", fmtPower(getVal(a, "solar")), fmtPower(getVal(b, "solar")), getVal(a, "solar"), getVal(b, "solar")],
           ["Wind", fmtPower(getVal(a, "wind")), fmtPower(getVal(b, "wind")), getVal(a, "wind"), getVal(b, "wind")],
-          ["Speicher", fmtEnergy(getVal(a, "stor")), fmtEnergy(getVal(b, "stor")), getVal(a, "stor"), getVal(b, "stor")],
+          ["Speicher ges.", fmtEnergy(getVal(a, "stor")), fmtEnergy(getVal(b, "stor")), getVal(a, "stor"), getVal(b, "stor")],
+          ["↳ Heim (<100 kWh)", fmtEnergy(getVal(a, "heim")), fmtEnergy(getVal(b, "heim")), getVal(a, "heim"), getVal(b, "heim")],
+          ["↳ Gewerbe", fmtEnergy(getVal(a, "gewerbe")), fmtEnergy(getVal(b, "gewerbe")), getVal(a, "gewerbe"), getVal(b, "gewerbe")],
+          ["↳ Groß (≥1 MWh)", fmtEnergy(getVal(a, "gross")), fmtEnergy(getVal(b, "gross")), getVal(a, "gross"), getVal(b, "gross")],
         ];
         tableHtml = `
           <div class="card">
@@ -941,7 +1124,7 @@
         const val = document.getElementById("cmp-input").value.trim();
         if (!val) return;
         const res = await fetch(`/api/plz/${encodeURIComponent(val)}`);
-        if (!res.ok) { alert("PLZ nicht gefunden."); return; }
+        if (!res.ok) { showToast("PLZ nicht gefunden.", true); return; }
         comparePlzB = val;
         compareDetailB = await res.json();
         renderCompareTab();
@@ -957,7 +1140,10 @@
             <button class="mini-btn rank-m" data-m="ee_per_capita">EE / Einw.</button>
             <button class="mini-btn rank-m" data-m="solar_kw">Solar</button>
             <button class="mini-btn rank-m" data-m="wind_kw">Wind</button>
-            <button class="mini-btn rank-m" data-m="storage_kwh">Speicher</button>
+            <button class="mini-btn rank-m" data-m="storage_kwh">Speicher ges.</button>
+            <button class="mini-btn rank-m" data-m="heimspeicher_kwh">🏠 Heim</button>
+            <button class="mini-btn rank-m" data-m="gewerbespeicher_kwh">🏭 Gewerbe</button>
+            <button class="mini-btn rank-m" data-m="grossspeicher_kwh">⚡ Groß</button>
           </div>
         </div>
         <div id="rank-content" class="rank-list"><div class="placeholder">Lade Rangliste...</div></div>
@@ -975,7 +1161,7 @@
       const data = await res.json();
       const fmtRankVal = (v) => {
         if (metric === "ee_per_capita") return v.toFixed(2).replace(".", ",") + " kW/Einw.";
-        if (metric === "storage_kwh") return fmtEnergy(v);
+        if (STORAGE_METRICS.has(metric)) return fmtEnergy(v);
         return fmtPower(v);
       };
 
@@ -1115,23 +1301,77 @@
       }, 650);
     });
 
+    function applyMetric(metric) {
+      currentMetric = metric;
+      const isStorage = STORAGE_METRICS.has(metric);
+      document.getElementById("storage-subbar").style.display = isStorage ? "flex" : "none";
+
+      if ((metric === "planned_kw" || isStorage) && tlCurrentYear !== null) {
+        resetToLive();
+      }
+
+      document.querySelectorAll(".storage-sub-btn").forEach(b => {
+        b.classList.toggle("active-pill", b.dataset.metric === metric);
+      });
+
+      const cfg = METRIC_CONFIG[metric] || METRIC_CONFIG.ee_per_capita;
+      document.getElementById("legend-title").textContent = cfg.label;
+      document.getElementById("legend-bar").style.background = `linear-gradient(90deg, ${cfg.colors.join(", ")})`;
+      if (geoLayer) geoLayer.setStyle(styleFeature);
+    }
+
     document.querySelectorAll(".layer-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         if (!btn.dataset.metric) return;
         document.querySelectorAll(".layer-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        currentMetric = btn.dataset.metric;
-
-        // Bei "Geplant" automatisch zurück auf "Aktuell" springen
-        if (currentMetric === "planned_kw" && tlCurrentYear !== null) {
-          resetToLive();
-        }
-
-        const cfg = METRIC_CONFIG[currentMetric];
-        document.getElementById("legend-title").textContent = cfg.label;
-        document.getElementById("legend-bar").style.background = `linear-gradient(90deg, ${cfg.colors.join(", ")})`;
-        if (geoLayer) geoLayer.setStyle(styleFeature);
+        applyMetric(btn.dataset.metric);
       });
+    });
+
+    document.querySelectorAll(".storage-sub-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        applyMetric(btn.dataset.metric);
+      });
+    });
+
+    document.getElementById("btn-update-data").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-update-data");
+      btn.disabled = true;
+      btn.textContent = "⏳ Prüfe...";
+      try {
+        const res = await fetch("/api/update-data", { method: "POST" });
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(payload.detail || "Update fehlgeschlagen.", true);
+          return;
+        }
+        showToast(payload.message || "Prüfung abgeschlossen.");
+        if (payload.status === "updated") {
+          Object.keys(tlFrontendCache).forEach(k => delete tlFrontendCache[k]);
+          const [metaRes, summaryRes] = await Promise.all([
+            fetch("/api/meta"),
+            fetch("/api/map/summary"),
+          ]);
+          const meta = await metaRes.json();
+          document.getElementById("meta-badge").textContent = `MaStR-Stand: ${meta.data_updated || "lokal"}`;
+          liveMapSummary = await summaryRes.json();
+          resetToLive();
+          if (selectedDetail) {
+            if (selectedDetail.is_city && selectedDetail.city_id) {
+              await selectCity(selectedDetail.city_id, false);
+            } else if (selectedDetail.plz) {
+              await selectPlz(selectedDetail.plz, false);
+            }
+          }
+          if (activeTab === "ranking") renderRankingTab();
+        }
+      } catch (err) {
+        showToast("Keine Verbindung zum lokalen Server oder zu GitHub.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔄 Update";
+      }
     });
 
     const searchInput = document.getElementById("search-input");

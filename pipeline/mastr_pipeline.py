@@ -168,6 +168,21 @@ def _iter_units_from_zip(
                         energy_type = "balkon_pv"
 
                 storage_kwh = storage_kwh_map.get(mastr_nr, 0.0) if base_energy_type == "speicher" else 0.0
+                if base_energy_type == "speicher":
+                    # Tippfehler-Filter: Wh statt kWh (Faktor 1000) korrigieren, extreme Ausreisser abfangen
+                    if storage_kwh >= 500.0 and capacity_kw > 0:
+                        ratio_h = storage_kwh / capacity_kw
+                        if ratio_h > 100.0 and 0.1 <= (ratio_h / 1000.0) <= 50.0:
+                            storage_kwh = round(storage_kwh / 1000.0, 3)
+                        elif ratio_h > 500.0:
+                            storage_kwh = 0.0
+                    ref_val = storage_kwh if storage_kwh > 0 else capacity_kw
+                    if ref_val < 100.0:
+                        energy_type = "heimspeicher"
+                    elif ref_val < 1000.0:
+                        energy_type = "gewerbespeicher"
+                    else:
+                        energy_type = "grossspeicher"
 
                 inbetriebnahme = _get_text(elem, "Inbetriebnahmedatum")
                 geplant = _get_text(elem, "GeplantesInbetriebnahmedatum")
@@ -340,7 +355,7 @@ def run_pipeline(zip_path: Path, output_dir: Path) -> dict:
         print(f"\nFertig in {time.time() - t0:.1f} Sekunden!")
         print("\n--- Plausibilitätscheck Deutschland (Status: in_betrieb) ---")
         for etype, gw, gwh, cnt in totals:
-            extra = f" | {gwh:.3f} GWh" if etype == "speicher" else ""
+            extra = f" | {gwh:.3f} GWh" if etype in ("speicher", "heimspeicher", "gewerbespeicher", "grossspeicher") else ""
             print(f"  {etype:12s}: {gw:8.3f} GW{extra} ({cnt:,} Anlagen)")
 
         con.close()

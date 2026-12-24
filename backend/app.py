@@ -1,4 +1,11 @@
-from datetime import date
+import json
+import shutil
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+import zipfile
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -7,9 +14,19 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(getattr(sys, "_MEIPASS"))
+    APP_HOME_DIR = Path(sys.executable).resolve().parent
+    DEFAULT_UPDATE_DIR = APP_HOME_DIR / "data_updates"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    APP_HOME_DIR = BASE_DIR
+    DEFAULT_UPDATE_DIR = BASE_DIR / "data" / "updates"
+
 DATA_DIR = BASE_DIR / "data" / "processed"
+UPDATE_DIR = DEFAULT_UPDATE_DIR
 FRONTEND_DIR = BASE_DIR / "frontend"
+USE_UPDATES = True
 
 META_PARQUET = DATA_DIR / "plz_meta.parquet"
 CURRENT_PARQUET = DATA_DIR / "plz_summary.parquet"
@@ -17,6 +34,12 @@ MONTHLY_PARQUET = DATA_DIR / "plz_timeseries.parquet"
 BOUNDARIES_GEOJSON = DATA_DIR / "plz_boundaries.geojson"
 
 CURRENT_YEAR = date.today().year
+
+GITHUB_REPO = "solar-einfach-gemacht/plz-watt"
+GITHUB_DATA_ASSET = "plz-watt-data.zip"
+
+STORAGE_TYPES = ("speicher", "heimspeicher", "gewerbespeicher", "grossspeicher")
+STORAGE_SQL = "('speicher','heimspeicher','gewerbespeicher','grossspeicher')"
 
 # Bundesweite Modell-Annahmen (Volllaststunden & Haushaltsverbrauch)
 FLH = {
@@ -48,13 +71,34 @@ def _find_file(directory: Path, pattern: str, default: str) -> Path:
     return matches[0] if matches else (directory / default)
 
 
-def _set_data_dir(directory: Path) -> None:
-    global DATA_DIR, META_PARQUET, CURRENT_PARQUET, MONTHLY_PARQUET, BOUNDARIES_GEOJSON
+def _pick_file(pattern: str, default: str) -> Path:
+    if USE_UPDATES and UPDATE_DIR.exists():
+        upd = _find_file(UPDATE_DIR, pattern, default)
+        if upd.exists():
+            return upd
+    return _find_file(DATA_DIR, pattern, default)
+
+
+def _set_data_dir(directory: Path, use_updates: bool = True) -> None:
+    global DATA_DIR, USE_UPDATES, META_PARQUET, CURRENT_PARQUET, MONTHLY_PARQUET, BOUNDARIES_GEOJSON
     DATA_DIR = directory
-    META_PARQUET = _find_file(DATA_DIR, "*meta*.parquet", "plz_meta.parquet")
-    CURRENT_PARQUET = _find_file(DATA_DIR, "*summary*.parquet", "plz_summary.parquet")
-    MONTHLY_PARQUET = _find_file(DATA_DIR, "*timeseries*.parquet", "plz_timeseries.parquet")
-    BOUNDARIES_GEOJSON = _find_file(DATA_DIR, "*.geojson", "plz_boundaries.geojson")
+    USE_UPDATES = use_updates
+    META_PARQUET = _pick_file("*meta*.parquet", "plz_meta.parquet")
+    CURRENT_PARQUET = _pick_file("*summary*.parquet", "plz_summary.parquet")
+    MONTHLY_PARQUET = _pick_file("*timeseries*.parquet", "plz_timeseries.parquet")
+    BOUNDARIES_GEOJSON = _pick_file("*.geojson", "plz_boundaries.geojson")
+
+
+def _read_update_meta() -> dict[str, Any]:
+    if not USE_UPDATES:
+        return {}
+    meta_file = UPDATE_DIR / "data_version.json"
+    if not meta_file.exists():
+        return {}
+    try:
+        return json.loads(meta_file.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
 
 
 def get_con() -> duckdb.DuckDBPyConnection:
@@ -74,10 +118,10 @@ def _init_caches() -> None:
 
         # Schritt 1: Prüfen, welche Städte unter gleicher 1. Ziffer >= 8 PLZ haben (Großstädte)
         big_prefixes = (
-            "Berlin", "Hamburg", "M?nchen", "K?ln", "Frankfurt am Main",
-            "Stuttgart", "D?sseldorf", "Leipzig", "Dortmund", "Essen",
-            "Bremen", "Dresden", "Hannover", "N?rnberg", "Duisburg",
-            "Bochum", "Wuppertal", "Bielefeld", "Bonn", "M?nster",
+            "Berlin", "Hamburg", "München", "Köln", "Frankfurt am Main",
+            "Stuttgart", "Düsseldorf", "Leipzig", "Dortmund", "Essen",
+            "Bremen", "Dresden", "Hannover", "Nürnberg", "Duisburg",
+            "Bochum", "Wuppertal", "Bielefeld", "Bonn", "Münster",
         )
 
         def _norm_city(raw_name: str) -> str:
@@ -152,7 +196,7 @@ def _init_caches() -> None:
         con.close()
 
 
-_set_data_dir(DATA_DIR)
+_set_data_dir(DATA_DIR, use_updates=True)
 _init_caches()
 
 
@@ -266,7 +310,7 @@ def _build_region_model(detail: dict[str, Any]) -> dict[str, Any]:
     demand_hh_mwh = (households * HOUSEHOLD_KWH_YEAR) / 1000.0
     cov_pct = round((total_mwh / demand_hh_mwh) * 100.0, 1) if demand_hh_mwh > 0 else None
 
-    storage_kwh = ib.get("speicher", {}).get("storage_kwh", 0.0)
+    storage_kwh = sum(ib.get(k, {}).get("storage_kwh", 0.0) for k in STORAGE_TYPES)
     daily_hh_kwh = HOUSEHOLD_KWH_YEAR / 365.0
 
     return {
@@ -294,6 +338,46 @@ def _build_region_model(detail: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _fetch_github_json(url: str, timeout: int = 15) -> Any:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "PLZ-Watt-Updater/0.2.0",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _find_latest_data_asset() -> tuple[str, dict[str, Any]] | tuple[None, None]:
+    releases: list[dict[str, Any]] = []
+    try:
+        latest = _fetch_github_json(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest")
+        if isinstance(latest, dict):
+            releases.append(latest)
+    except urllib.error.HTTPError:
+        pass
+
+    try:
+        all_rel = _fetch_github_json(f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=5")
+        if isinstance(all_rel, list):
+            releases.extend(all_rel)
+    except urllib.error.HTTPError:
+        pass
+
+    seen_tags: set[str] = set()
+    for rel in releases:
+        tag = str(rel.get("tag_name") or "")
+        if tag in seen_tags:
+            continue
+        seen_tags.add(tag)
+        for asset in rel.get("assets", []):
+            if str(asset.get("name", "")).lower() == GITHUB_DATA_ASSET.lower():
+                return tag, asset
+    return None, None
+
+
 @app.get("/")
 def serve_index():
     return FileResponse(FRONTEND_DIR / "index.html")
@@ -306,16 +390,157 @@ def serve_help():
 
 @app.get("/api/meta")
 def get_meta():
-    updated = "lokal"
-    if CURRENT_PARQUET.exists():
-        ts = CURRENT_PARQUET.stat().st_mtime
-        updated = date.fromtimestamp(ts).strftime("%d.%m.%Y")
+    upd_meta = _read_update_meta()
+    updated = upd_meta.get("data_updated") if (USE_UPDATES and CURRENT_PARQUET.parent == UPDATE_DIR) else None
+    if not updated:
+        updated = "lokal"
+        if CURRENT_PARQUET.exists():
+            ts = CURRENT_PARQUET.stat().st_mtime
+            updated = date.fromtimestamp(ts).strftime("%d.%m.%Y")
     return {
         "app": "PLZ-Watt",
         "version": "0.2.0",
         "data_trust": "registerdaten",
         "data_updated": updated,
+        "data_source": "update" if (USE_UPDATES and CURRENT_PARQUET.parent == UPDATE_DIR) else "lokal",
+        "release_tag": upd_meta.get("release_tag"),
         "timelapse_max_year": CURRENT_YEAR,
+    }
+
+
+@app.post("/api/update-data")
+def update_data_from_github(force: bool = Query(False)):
+    try:
+        tag, asset = _find_latest_data_asset()
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"GitHub nicht erreichbar (offline?): {exc}",
+        )
+
+    if not asset or not asset.get("browser_download_url"):
+        return {
+            "status": "no_pack",
+            "message": f"Im GitHub-Release liegt aktuell noch kein Datenpaket ({GITHUB_DATA_ASSET}).",
+        }
+
+    remote_updated_at = str(asset.get("updated_at") or "")
+    local_meta = _read_update_meta()
+    if (
+        not force
+        and local_meta.get("release_tag") == tag
+        and local_meta.get("asset_updated_at") == remote_updated_at
+        and (UPDATE_DIR / "plz_summary.parquet").exists()
+        and (UPDATE_DIR / "plz_timeseries.parquet").exists()
+    ):
+        return {
+            "status": "up_to_date",
+            "release_tag": tag,
+            "data_updated": local_meta.get("data_updated") or get_meta()["data_updated"],
+            "message": f"Deine MaStR-Daten sind bereits aktuell ({tag}).",
+        }
+
+    download_url = str(asset["browser_download_url"])
+    allowed_files = {
+        "plz_summary.parquet",
+        "plz_timeseries.parquet",
+        "plz_meta.parquet",
+        "plz_boundaries.geojson",
+        "data_version.json",
+    }
+
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            zip_file = tmp_path / GITHUB_DATA_ASSET
+            req = urllib.request.Request(
+                download_url,
+                headers={"User-Agent": "PLZ-Watt-Updater/0.2.0"},
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp, open(zip_file, "wb") as out:
+                shutil.copyfileobj(resp, out)
+
+            extracted: dict[str, Path] = {}
+            with zipfile.ZipFile(zip_file, "r") as zf:
+                for member in zf.infolist():
+                    if member.is_dir():
+                        continue
+                    fname = Path(member.filename).name
+                    if fname in allowed_files:
+                        target = tmp_path / fname
+                        with zf.open(member, "r") as src, open(target, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
+                        extracted[fname] = target
+
+            if "plz_summary.parquet" not in extracted or "plz_timeseries.parquet" not in extracted:
+                raise HTTPException(
+                    status_code=502,
+                    detail="Datenpaket unvollständig (plz_summary.parquet / plz_timeseries.parquet fehlt).",
+                )
+
+            # Validierung mit DuckDB vor dem Überschreiben
+            con = get_con()
+            try:
+                cnt_sum = con.execute(
+                    f"SELECT COUNT(*) FROM read_parquet('{extracted['plz_summary.parquet'].as_posix()}')"
+                ).fetchone()
+                cnt_ts = con.execute(
+                    f"SELECT COUNT(*) FROM read_parquet('{extracted['plz_timeseries.parquet'].as_posix()}')"
+                ).fetchone()
+                if not cnt_sum or cnt_sum[0] == 0 or not cnt_ts or cnt_ts[0] == 0:
+                    raise HTTPException(status_code=502, detail="Heruntergeladene Parquet-Dateien sind leer.")
+            finally:
+                con.close()
+
+            # Datum für Anzeige bestimmen
+            data_updated_str = ""
+            if "data_version.json" in extracted:
+                try:
+                    zip_meta = json.loads(extracted["data_version.json"].read_text(encoding="utf-8"))
+                    data_updated_str = str(zip_meta.get("data_updated") or "")
+                except Exception:
+                    pass
+            if not data_updated_str and remote_updated_at:
+                try:
+                    dt = datetime.fromisoformat(remote_updated_at.replace("Z", "+00:00"))
+                    data_updated_str = dt.strftime("%d.%m.%Y")
+                except Exception:
+                    data_updated_str = date.today().strftime("%d.%m.%Y")
+            if not data_updated_str:
+                data_updated_str = date.today().strftime("%d.%m.%Y")
+
+            UPDATE_DIR.mkdir(parents=True, exist_ok=True)
+            for fname, src_path in extracted.items():
+                if fname == "data_version.json":
+                    continue
+                shutil.copy2(src_path, UPDATE_DIR / fname)
+
+            meta_out = {
+                "release_tag": tag,
+                "asset_updated_at": remote_updated_at,
+                "data_updated": data_updated_str,
+                "downloaded_at": datetime.now().isoformat(timespec="seconds"),
+            }
+            (UPDATE_DIR / "data_version.json").write_text(
+                json.dumps(meta_out, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+    except HTTPException:
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(status_code=503, detail=f"Download fehlgeschlagen: {exc}")
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=502, detail="Heruntergeladene ZIP-Datei ist beschädigt.")
+
+    _set_data_dir(DATA_DIR, use_updates=True)
+    TIMELAPSE_CACHE.clear()
+    _init_caches()
+
+    return {
+        "status": "updated",
+        "release_tag": tag,
+        "data_updated": data_updated_str,
+        "message": f"Daten erfolgreich aktualisiert (Stand {data_updated_str}, Release {tag}).",
     }
 
 
@@ -337,7 +562,10 @@ def get_map_summary():
                     plz,
                     SUM(CASE WHEN status='in_betrieb' AND energy_type IN ('solar','balkon_pv') THEN capacity_kw ELSE 0 END) AS solar_kw,
                     SUM(CASE WHEN status='in_betrieb' AND energy_type='wind' THEN capacity_kw ELSE 0 END) AS wind_kw,
-                    SUM(CASE WHEN status='in_betrieb' AND energy_type='speicher' THEN storage_kwh ELSE 0 END) AS storage_kwh,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type IN {STORAGE_SQL} THEN storage_kwh ELSE 0 END) AS storage_kwh,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type='heimspeicher' THEN storage_kwh ELSE 0 END) AS heimspeicher_kwh,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type='gewerbespeicher' THEN storage_kwh ELSE 0 END) AS gewerbespeicher_kwh,
+                    SUM(CASE WHEN status='in_betrieb' AND energy_type='grossspeicher' THEN storage_kwh ELSE 0 END) AS grossspeicher_kwh,
                     SUM(CASE WHEN status='in_betrieb' AND energy_type IN ('solar','balkon_pv','wind','biomasse','wasser') THEN capacity_kw ELSE 0 END) AS ee_kw,
                     SUM(CASE WHEN status='in_planung' THEN capacity_kw ELSE 0 END) AS planned_kw
                 FROM read_parquet('{CURRENT_PARQUET.as_posix()}')
@@ -347,6 +575,9 @@ def get_map_summary():
                    COALESCE(a.solar_kw, 0),
                    COALESCE(a.wind_kw, 0),
                    COALESCE(a.storage_kwh, 0),
+                   COALESCE(a.heimspeicher_kwh, 0),
+                   COALESCE(a.gewerbespeicher_kwh, 0),
+                   COALESCE(a.grossspeicher_kwh, 0),
                    COALESCE(a.ee_kw, 0),
                    COALESCE(a.planned_kw, 0)
             FROM read_parquet('{META_PARQUET.as_posix()}') m
@@ -354,13 +585,16 @@ def get_map_summary():
             """
         ).fetchall()
         out = {}
-        for plz, pop, solar, wind, stor, ee, planned in rows:
+        for plz, pop, solar, wind, stor, heim, gew, gross, ee, planned in rows:
             ee_cap = round(float(ee) / float(pop), 3) if pop and pop > 0 else 0.0
             out[str(plz)] = {
                 "ee_per_capita": ee_cap,
                 "solar_kw": round(float(solar), 1),
                 "wind_kw": round(float(wind), 1),
                 "storage_kwh": round(float(stor), 1),
+                "heimspeicher_kwh": round(float(heim), 1),
+                "gewerbespeicher_kwh": round(float(gew), 1),
+                "grossspeicher_kwh": round(float(gross), 1),
                 "planned_kw": round(float(planned), 1),
             }
         return JSONResponse(out)
@@ -405,6 +639,9 @@ def get_timelapse(year: int = Query(..., ge=2000, le=2035)):
                 "solar_kw": round(float(solar), 1),
                 "wind_kw": round(float(wind), 1),
                 "storage_kwh": 0.0,
+                "heimspeicher_kwh": 0.0,
+                "gewerbespeicher_kwh": 0.0,
+                "grossspeicher_kwh": 0.0,
                 "planned_kw": 0.0,
             }
         payload = {"year": year, "plz": plz_map}
@@ -582,7 +819,16 @@ def get_rankings(
             expr = "SUM(CASE WHEN status='in_betrieb' AND energy_type='wind' THEN capacity_kw ELSE 0 END)"
             where_extra = ""
         elif metric == "storage_kwh":
-            expr = "SUM(CASE WHEN status='in_betrieb' AND energy_type='speicher' THEN storage_kwh ELSE 0 END)"
+            expr = f"SUM(CASE WHEN status='in_betrieb' AND energy_type IN {STORAGE_SQL} THEN storage_kwh ELSE 0 END)"
+            where_extra = ""
+        elif metric == "heimspeicher_kwh":
+            expr = "SUM(CASE WHEN status='in_betrieb' AND energy_type='heimspeicher' THEN storage_kwh ELSE 0 END)"
+            where_extra = ""
+        elif metric == "gewerbespeicher_kwh":
+            expr = "SUM(CASE WHEN status='in_betrieb' AND energy_type='gewerbespeicher' THEN storage_kwh ELSE 0 END)"
+            where_extra = ""
+        elif metric == "grossspeicher_kwh":
+            expr = "SUM(CASE WHEN status='in_betrieb' AND energy_type='grossspeicher' THEN storage_kwh ELSE 0 END)"
             where_extra = ""
         else:
             raise HTTPException(status_code=400, detail="Unbekannte Kennzahl.")
@@ -621,7 +867,7 @@ def get_rankings(
 
 def create_app(data_dir: Path | str | None = None) -> FastAPI:
     if data_dir is not None:
-        _set_data_dir(Path(data_dir))
+        _set_data_dir(Path(data_dir), use_updates=False)
         TIMELAPSE_CACHE.clear()
         _init_caches()
     return app
