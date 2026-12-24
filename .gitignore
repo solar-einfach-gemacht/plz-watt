@@ -21,7 +21,8 @@ config.yaml
 # Betriebssystem & Editor
 .DS_Store
 Thumbs.db
-.vscode/build/
+.vscode/
+build/
 dist/
 *.spec
 data/updates/
